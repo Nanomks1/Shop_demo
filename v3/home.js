@@ -203,7 +203,7 @@ const TH_LB_L = [
 ];
 const TH_LB_D = [
   ['lcd', 'ليلي شاشات LCD', 'رمادي فحمي هادئ قريب من الأسود مع أخضر مطفأ', '#5fa88c'],
-  ['amoled', 'ليلي AMOLED احترافي', 'أسود 100% لتوفير البطارية مع أزرق سماوي', '#3b82f6']
+  ['amoled', 'ليلي AMOLED احترافي', 'أسود 100% لتوفير البطارية مع أزرق هادئ', '#6f9bd3']
 ];
 const TH_FN_OPTS = [
   ['ibm', 'IBM Plex Sans', 'متوازن ودقيق للأرقام والعربية'],
@@ -250,6 +250,7 @@ VW.st_look = () => {
       + ((fs != 18 || c.ds != 100) ? `<button class="btn s sm" style="width:100%;margin-bottom:6px" onclick="S.cfg.fs=18;thSet({ds:100})">إرجاع الحجم الافتراضي (18px · 100%)</button>` : '')
       + '<h3>عرض الأقسام في الرئيسية</h3>'
       + `<div class="sec-tags">${[['list', 'قائمة'], ['grid', 'شبكة']].map(([k, n]) => `<button class="tag ${(S.cfg.hl == 'grid' ? 'grid' : 'list') == k ? 'on' : ''}" onclick="upd(()=>S.cfg.hl='${k}')">${n}</button>`).join('')}</div>`
+      + swRow('ألوان مميّزة لأيقونات الأقسام', `upd(()=>S.cfg.sic=${S.cfg.sic === 0 ? 1 : 0})`, S.cfg.sic !== 0, 'عند الإيقاف تأخذ الأيقونات لون الثيم')
       + '<h3>الأيقونة العائمة السريعة</h3>'
       + swRow('زر عائم للإضافة السريعة في الرئيسية', `fabReset();upd(()=>S.cfg.fab=${fabOn ? 0 : 1})`, fabOn)
       + (fabOn ? swRow('تثبيت الزر العائم في مكانه (منع السحب)', 'fabLockToggle()', fabLocked()) : '')

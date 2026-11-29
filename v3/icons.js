@@ -27,7 +27,7 @@ const CI = {
   cmore: '<line class="st" x1="4" y1="7" x2="20" y2="7"/><line class="st" x1="4" y1="12" x2="20" y2="12"/><line class="st" x1="4" y1="17" x2="20" y2="17"/><circle class="du" cx="9" cy="7" r="2.3"/><circle class="st" cx="9" cy="7" r="2.3"/><circle class="du" cx="15" cy="12" r="2.3"/><circle class="st" cx="15" cy="12" r="2.3"/><circle class="du" cx="10" cy="17" r="2.3"/><circle class="st" cx="10" cy="17" r="2.3"/>'
 };
 /* ألوان الأقسام الصافية (يتكيف سطوعها تلقائياً مع النهار والليل) */
-const CIH = { cphone: '#3b82f6', cglass: '#06b6d4', ccase: '#8b5cf6', cacc: '#10b981', ctopup: '#f97316', creq: '#ec4899', cused: '#eab308', cdebt: '#f43f5e', chome: '#10b981', crepair: '#8b5cf6', creport: '#f59e0b', cmore: '#64748b' };
+const CIH = { cphone: '#6a9fe6', cglass: '#5cc3d6', ccase: '#9d86ea', cacc: '#5ad1a0', ctopup: '#ec9a55', creq: '#e87fac', cused: '#e0c557', cdebt: '#e87878', chome: '#10b981', crepair: '#8b5cf6', creport: '#f59e0b', cmore: '#64748b' };
 /* ---------- أيقونات إضافية للعرض المضغوط والبيع السريع والروپريز ---------- */
 Object.assign(IC, {
   rows: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',

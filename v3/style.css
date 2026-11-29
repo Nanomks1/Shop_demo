@@ -37,6 +37,7 @@
   color-scheme:dark;
 }
 [data-th=amoled]{
+  --p:#6f9bd3;--pt:#9bbcea;--ab:rgba(111,155,211,.16);--onp:#0a1220;
   --bg:#000000;--c:#0f1011;--t:#f4f4f2;--m:#adb0ac;--b:#2c2f33;--bl:#232629;
   --inp:#151617;--fb:#151617;--fbd:#2c2f33;--fbf:#1b1d1f;
   --sh:0 8px 26px rgba(0,0,0,.6);
@@ -128,6 +129,9 @@ svg.ic.ci{
 .ic.s.ci{width:1.6em;height:1.6em;padding:.18em;vertical-align:-.35em;margin-inline-end:.25em}
 nav button .ic.ci{width:2.55rem;height:1.75rem;padding:.18rem .58rem;border-radius:var(--r);background:none;color:var(--m);transition:background-color .16s ease,color .16s ease,transform .14s ease}
 nav button.on .ic.ci{background:var(--ab);color:var(--pt);transform:scale(1.04)}
+/* ---- ألوان أيقونات أقسام الرئيسية فقط (شبكة وقائمة): ألوان خفيفة لتمييز الأقسام؛ الثيمات الفاتحة تُغمَّق قليلاً لوضوح التباين ---- */
+html:not([data-sic="0"]) .cs2 svg.ic.ci,html:not([data-sic="0"]) .hr svg.ic.ci{--f:color-mix(in srgb,var(--hue,var(--pt)) 66%,#1c1917);color:var(--f)}
+html:not([data-sic="0"])[data-md=d] .cs2 svg.ic.ci,html:not([data-sic="0"])[data-md=d] .hr svg.ic.ci{--f:var(--hue,var(--pt));color:var(--f)}
 /* ---- المدخلات والنماذج ---- */
 input,select,textarea{width:100%;min-height:calc(2.35rem * var(--ds));padding:calc(.42em * var(--ds)) calc(.68em * var(--ds));border:1px solid var(--fbd);border-radius:var(--rf);background:var(--fb);color:var(--t);font:inherit;font-size:var(--t-md);transition:outline-color .15s ease,border-color .15s ease}
 #sh input,#sh select,#sh textarea,.card input,.card select,.card textarea{background:var(--fb);border-color:var(--fbd)}
