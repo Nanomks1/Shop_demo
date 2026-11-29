@@ -23,14 +23,14 @@ const cfTouch = i => {
   i.cfb = S.me;
 };
 /* خيارات الجرد والجولة اليومية القابلة للتعديل من المدير (st_rnd) */
-const JLXD = { ac: 1, ns: 1, nz: 1, all: 'a', so: 'n', hs: [] };
+const JLXD = { ac: 1, ns: 1, nz: 1, kp: 1, all: 'a', so: 'n', hs: [] };
 const jlx = k => { const o = S.cfg && S.cfg.jrx; return !o || o[k] === undefined ? JLXD[k] : o[k]; };
 const jlSecOn = s => s == 'tp' ? (typeof tpJournOn == 'function' && tpJournOn()) : !((jlx('hs') || []).includes(s));
 const jlAutoCf = () => V.v == 'jl' && !!jlx('ac');
 const sumv = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 S.fields = S.fields || []; S.gg = S.gg || []; S.ag = S.ag || [];
 /* cl: 2 يعني لكل لون: 0 نفد (أحمر)، 1 أو 2 قارب (برتقالي)، 3 فأكثر متوفر (أخضر) */
-Object.assign(DL0, { rsd: 7, cl: 2, csBuy: 3, gA: 30, gB: 20, gC: 10, gY: 3, acl: 3, agl: 10, jq: 30, dbo: 30 });
+Object.assign(DL0, { rsd: 7, cl: 2, csBuy: 3, gA: 30, gB: 20, gC: 10, gY: 3, acl: 3, agl: 10, jq: 30, dbo: 30, rqh: 30 });
 LM.push(
   ['rsd', 'هاتف: يُعتبر الحجز قديماً بعد (أيام)، 0 = بلا تنبيه'],
   ['csBuy', 'بوشيط: الكمية الافتراضية عند الشراء من التقرير'],
@@ -38,7 +38,8 @@ LM.push(
   ['gY', 'أنتي كاس: مستوى «قليل» يُحسب كـ (قطعة)'], ['acl', 'إكسسوار بعدد: «قليل» عند عدد فأقل'],
   ['agl', 'مجموعة إكسسوار (كابل/شاحن): «قارب النفاد» عند مجموع فأقل'],
   ['jq', 'الجولة: حصة اليوم (أقصى عدد أصناف غير مؤكدة تظهر، 0 = بلا حد)'],
-  ['dbo', 'الديون: يُعتبر الدين متأخراً بعد (أيام)']
+  ['dbo', 'الديون: يُعتبر الدين متأخراً بعد (أيام)'],
+  ['rqh', 'طلبات الزبائن: يُخفى الطلب من التقرير بعد (أيام، 0 = لا يُخفى)']
 );
 /* قائمة إكمال تلقائي موحدة لأسماء الموديلات في المحل */
 function invModelNames() {
@@ -68,34 +69,37 @@ const bcQ = () => !!S.cfg.bcQuick && Date.now() - S.cfg.bcQuick < 9e5;
 const isCmp = s => !!((S.cfg.cmp || {})[s]);
 function cmpTog(s) { upd(() => { S.cfg.cmp = S.cfg.cmp || {}; S.cfg.cmp[s] = S.cfg.cmp[s] ? 0 : 1; }); }
 /* ---------- التنبيه الذكي لـ «زبون سأل ولم نجد» عند توفر السلعة ---------- */
+/* مطابقة بالكلمات: كل كلمة في الطلب تطابق كلمة كاملة في السلعة (A5 لا يطابق A54، و13 لا يطابق 130) */
+const rqKey = t => /^\d+(gb|go|tb|mah|w)$/.test(t) ? t.replace(/\D+$/, '') : t;
+function rqMatch(item, hay) {
+  const qw = nzWords(item).map(rqKey), hw = nzWords(hay).map(rqKey);
+  return qw.length > 0 && hw.length > 0 && qw.every(q => hw.some(h => h == q || (q.length >= 4 && !/\d/.test(q) && h.startsWith(q))));
+}
 function reqFind(txt) {
-  const n = nz(txt); if (n.length < 2 || !(S.req && S.req.length)) return [];
-  return S.req.filter(q => {
-    const clean = dg(q.t || '').replace(/(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/g, '').replace(/[-–—:،.]/g, ' ').trim();
-    const qn = nz(clean); if (qn.length < 2) return false;
-    if (n.includes(qn) || qn.includes(n)) return true;
-    const w = clean.split(/\s+/).map(nz).filter(x => x.length >= 3 || /^[a-z]\d$|^\d[a-z]$/.test(x));
-    return w.length > 0 && w.every(x => n.includes(x));
-  });
+  if (String(txt || '').trim().length < 2 || !(S.req && S.req.length)) return [];
+  return S.req.filter(q => !q.nt && rqMatch(typeof rqGet == 'function' ? rqGet(q).item : q.t, txt));
 }
 function reqDismiss(id) {
   if (typeof rqD == 'function') rqD(id);
   const el = $('rqa_' + id); if (el) el.remove();
   if (SH && !$('sh').querySelector('[id^="rqa_"]')) finish(null);
 }
+let RQQ = [];   // تنبيهات مؤجلة: تظهر بعد إغلاق النافذة المفتوحة بدل أن تضيع
 function reqChk(txt, wait) {
+  if (S.cfg.rqp === 0) return;
   const m = reqFind(txt); if (!m.length) return;
   setTimeout(() => {
-    if (SH) return;
+    if (SH) { if (!RQQ.includes(txt)) RQQ.push(txt); return; }
     $('sh').innerHTML = `<div class="bar"></div><h3>${I('bell')} زبون سأل عن هذه السلعة!</h3><p class="m">توفرت الآن «<b>${esc(txt)}</b>» وهناك طلب مسجّل يطابقها:</p>`
       + m.map(q => {
-        const tel = typeof rqTel == 'function' ? rqTel(q.t) : '';
-        return `<div class="card" id="rqa_${q.id}"><b>${esc(q.t)}</b><div class="m">${fd(q.at)} · ${esc(q.by || '')}</div><div class="sub">${tel ? `<a href="tel:${esc(tel)}" class="btn s sm" style="text-decoration:none;display:inline-flex;align-items:center">${I('phone')} اتصال</a><button class="btn sm" onclick="rqWA('${q.id}')">${I('send')} إبلاغ واتساب</button>` : ''}<button class="btn s sm" onclick="reqDismiss('${q.id}')">مسح الطلب</button></div></div>`;
+        const g = rqGet(q), n = rqCnt(q);
+        return `<div class="card" id="rqa_${q.id}"><b>${esc(g.item)}${n > 1 ? ' ×' + n : ''}</b><div class="m">${g.cn ? '<bdi>' + esc(g.cn) + '</bdi> · ' : ''}${fd(q.at)} · ${esc(q.by || '')}</div><div class="sub">${rqBtns(q, true)}</div></div>`;
       }).join('')
       + `<div class="acts"><button class="btn s" onclick="finish(null)">إغلاق</button></div>`;
     sheetOpen(() => { });
   }, wait ? 380 : 60);
 }
+HK.hide.push(() => { if (RQQ.length) { const t = RQQ.shift(); setTimeout(() => reqChk(t, 0), 300); } });
 /* ---------- الحجز (بعدد): المحجوز يُخصم من المتاح ---------- */
 const rsL = i => Array.isArray(i.res) ? i.res : (i.res && i.res.n ? [{ n: i.res.n, d: i.res.d || '', q: 1 }] : []);
 const rsQ = i => rsL(i).reduce((a, r) => a + (+r.q || 1), 0);

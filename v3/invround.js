@@ -227,6 +227,7 @@ const jlCurSec = () => {
 };
 /* غير المؤكد في هذه الزيارة: ما ظهر غير مؤكد يبقى ظاهراً بعد تأكيده (✓ أو − أو +) حتى الخروج من الشاشة */
 function jlStaleView() {
+  if (!jlx('kp')) return rndToday();
   V.jseen = V.jseen || {};
   rndToday().forEach(i => { V.jseen[jlKey(i)] = 1; });
   return rndAll().filter(i => V.jseen[jlKey(i)]);
@@ -242,13 +243,13 @@ function jlFiltered() {
   let L = (allMode ? rndAll() : jlStaleView()).filter(i => (sec == 'all' || jlSecOf(i) == sec) && (!q || nzHit(nz(jlTextOf(i)), V.jq, q)));
   if (allMode && V.jrem) {
     V.jrs = V.jrs || {};
-    L.forEach(i => { if (!jlIsToday(cfTime(i))) V.jrs[jlKey(i)] = 1; });
-    L = L.filter(i => V.jrs[jlKey(i)] || !jlIsToday(cfTime(i)));
+    if (jlx('kp')) L.forEach(i => { if (!jlIsToday(cfTime(i))) V.jrs[jlKey(i)] = 1; });
+    L = L.filter(i => (jlx('kp') && V.jrs[jlKey(i)]) || !jlIsToday(cfTime(i)));
   }
   if (allMode && V.jav) {
     V.jas = V.jas || {};
-    L.forEach(i => { if (!jlIsZero(i)) V.jas[jlKey(i)] = 1; });
-    L = L.filter(i => V.jas[jlKey(i)] || !jlIsZero(i));
+    if (jlx('kp')) L.forEach(i => { if (!jlIsZero(i)) V.jas[jlKey(i)] = 1; });
+    L = L.filter(i => (jlx('kp') && V.jas[jlKey(i)]) || !jlIsZero(i));
   }
   return jlSort(L);
 }

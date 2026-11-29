@@ -432,10 +432,11 @@ const dbtCard = d => {
   const origSub = open && (rem < xn(d.amt) || pLen)
     ? `<span class="dbt-orig">من أصل <bdi class="ltr">${esc(d.amt)} DH</bdi>${pLen ? ' · ' + arCnt(pLen, 'دفعة', 'دفعتان', 'دفعات', 'دفعة') : ''}</span>`
     : (d.paid ? `<span class="dbt-orig">سُدِّد <bdi class="ltr">${typeof fdS == 'function' ? fdS(d.paid) : fd(d.paid)}</bdi> · من أصل <bdi class="ltr">${esc(d.amt)} DH</bdi></span>` : '');
+  const dba = S.cfg.dba !== 0;   // عرض العمر وآخر تذكير (إعداد للمدير)
   const bg = open
-    ? `<span class="dbt-age ${dbtAge(d) >= lim('dbo') ? 'late' : ''}">${dbtAgeTxt(dbtAge(d))}</span>`
+    ? (dba ? `<span class="dbt-age ${dbtAge(d) >= lim('dbo') ? 'late' : ''}">${dbtAgeTxt(dbtAge(d))}</span>` : '')
       + (dbtPd() && d.pd ? `<span class="dbt-age ${dbtPromLate(d) ? 'late' : ''}">وعد: <bdi class="ltr">${esc(d.pd)}</bdi></span>` : '')
-      + (dbtWaTxt(d) ? `<span class="dbt-age">${dbtWaTxt(d)}</span>` : '')
+      + (dba && dbtWaTxt(d) ? `<span class="dbt-age">${dbtWaTxt(d)}</span>` : '')
     : '';
   const acts = (open ? `${can('debt') ? `<button class="btn sm" onclick="dbtPay('${d.id}')">تسجيل دفعة</button>` : ''}<button class="btn s sm rp-wa-btn" onclick="dbtWA('${d.id}')">${I('chat')} واتساب</button>` : '')
     + `<button class="btn s sm" onclick="dbtOpen('${d.id}')">تفاصيل</button>`;
@@ -448,8 +449,9 @@ const dbtCard = d => {
     + `<div class="sub">${acts}</div></div>`;
 };
 const DBT_SO = { n: 'ترتيب: الأحدث', o: 'ترتيب: الأقدم', a: 'ترتيب: الأعلى مبلغاً' };
+const dbtSo = () => V.dso || S.cfg.dbs || 'n';   // الافتراضي من إعدادات المدير
 function dbtListHtml() {
-  const tab = V.tab || 'o', q = nz(V.q || ''), so = V.dso || 'n';
+  const tab = V.tab || 'o', q = nz(V.q || ''), so = dbtSo();
   const hit = d => nzHit(nz([d.name, d.tel, d.why].join(' ')), V.q, q);
   let L = S.debt.filter(d => tab == 'o' ? !d.paid : !!d.paid);
   const other = q ? S.debt.filter(d => (tab == 'o' ? !!d.paid : !d.paid) && hit(d)).length : 0;
@@ -470,7 +472,7 @@ VW.dbt = () => {
       + (canDebtAdd() ? `<button class="btn" onclick="dbtAdd()">+ دين جديد</button>` : '')
       + `<div class="q-wrap"><input id="dbt_q" placeholder="ابحث باسم الزبون أو الهاتف أو السبب" value="${esc(V.q || '')}" oninput="V.q=this.value;V.lim=40;dbtF()"><button id="dbt_q_clr" type="button" class="q-clr" ${V.q ? '' : 'hidden'} onclick="dbtClrQ()" aria-label="مسح البحث">✕</button></div>`
       + `<div class="sec-panel dbt-tabs"><div class="sec-tags"><button class="tag ${tab == 'o' ? 'on' : ''}" onclick="V.tab='o';V.lim=40;render()">مفتوحة (${O0.length})</button><button class="tag ${tab == 'p' ? 'on' : ''}" onclick="V.tab='p';V.lim=40;render()">المسدَّدة (${P0.length})</button></div></div>`
-      + (tab == 'o' && O0.length > 1 ? `<div class="jl-bar"><span class="m"></span><div class="row2 jl-bar-act"><button type="button" class="tag" onclick="V.dso={n:'o',o:'a',a:'n'}[V.dso||'n'];render()">${DBT_SO[V.dso || 'n']}</button></div></div>` : '')
+      + (tab == 'o' && O0.length > 1 ? `<div class="jl-bar"><span class="m"></span><div class="row2 jl-bar-act"><button type="button" class="tag" onclick="V.dso={n:'o',o:'a',a:'n'}[dbtSo()];render()">${DBT_SO[dbtSo()]}</button></div></div>` : '')
       + `<div id="dbtl">${dbtListHtml()}</div>`
   };
 };
@@ -484,8 +486,7 @@ VW.stat = () => {
   const p = V.p ?? 30, since = p ? Date.now() - p * 864e5 : 0, rp = S.rp.filter(r => (r.t0 || 0) >= since);
   const faults = rp.flatMap(r => String(r.fault || '').split('،').map(s => s.trim()).filter(Boolean));
   const F = stCnt(faults, x => x).slice(0, 8);
-  const Rq = {}; S.req.forEach(q => { const t = String(q.t || '').replace(/(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/g, '').replace(/[-–—:،.]/g, ' ').replace(/\s+/g, ' ').trim(), k = nz(t); if (k) { Rq[k] = Rq[k] || [t, 0]; Rq[k][1]++; } });
-  const R = Object.values(Rq).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const R = typeof rqGroups == 'function' ? rqGroups(true).slice(0, 8).map(g => [g.item, g.n]) : [];
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d; });
   const dk = t => new Date(t).toDateString(), nm = d => d.toLocaleDateString('ar-MA', { weekday: 'short' });
   const In = days.map(d => [nm(d), S.rp.filter(r => r.t0 && dk(r.t0) == d.toDateString()).length]), Out = days.map(d => [nm(d), S.rp.filter(r => r.t2 && dk(r.t2) == d.toDateString()).length]);

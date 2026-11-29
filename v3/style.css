@@ -366,6 +366,9 @@ main>.rtabs:first-of-type{position:sticky;top:calc(52px + env(safe-area-inset-to
 .dbt-tabs .sec-tags{border:0;padding:0}
 .dbt-tabs .tag{flex:1;justify-content:center}
 .card.rp-ok{border-color:var(--ok-bd)}
+.rq-n{color:var(--pt);font-weight:800}
+.rq-hint{margin:2px 0 8px;color:var(--wn-t);font-weight:600}
+.rq-sum{margin:6px 0}
 /* ---- التقرير اليومي ونوافذ تسجيل وصول البضاعة وسجل الوصول ---- */
 .rsum .qpill{cursor:default}
 .rsum .al .qn{color:var(--al-t)}.rsum .wn .qn{color:var(--wn-t)}

@@ -243,7 +243,7 @@
       const ls = L.filter(x => x[0] == RSEC[k][0]).sort((a, b) => (a[2] == 'r' ? 0 : 1) - (b[2] == 'r' ? 0 : 1));
       out.push({ k, t: RSEC[k][1], ls: ls.map(x => ({ r: x[2] == 'r', s: k == 'topup' ? x[1] : fmtT(x), x })) });
     });
-    if (c.rq && mode == 'all') out.push({ k: 'req', t: 'طلبات الزبائن', ls: S.req.map(q => ({ r: 0, s: q.t, id: q.id })) });
+    if (c.rq && mode == 'all') out.push({ k: 'req', t: 'طلبات الزبائن', ls: rqGroups(false).map(g => ({ r: 0, s: g.item + (g.n > 1 ? ' ×' + g.n : ''), id: g.ids.length == 1 ? g.ids[0] : '', item: g.item })) });
     return out;
   };
   const bd = s => {
@@ -406,8 +406,8 @@
       const src = nq ? b.ls.filter(l => nzHit(nz(l.s), rq, nq)) : b.ls;
       let x = '';
       if (b.k == 'req') x = src.map(l => {
-        const ph = typeof rqTel == 'function' ? rqTel(l.s) : '';
-        return `<div class="rrow col"><div class="row2"><span class="rt">${esc(l.s)}</span><button class="btn s sm" onclick="rqD('${l.id}')">مسح</button></div>${ph ? `<div class="sub"><a href="tel:${esc(ph)}" class="btn s sm rp-icb">${I('phone')} اتصال</a><button class="btn sm" onclick="rqWA('${l.id}')">${I('send')} إبلاغ واتساب</button></div>` : ''}</div>`;
+        const q0 = l.id && (S.req || []).find(r => r.id == l.id), ph = q0 ? rqGet(q0).tel : '';
+        return `<div class="rrow col"><div class="row2"><span class="rt">${esc(l.s)}</span>${l.id ? `<button class="btn s sm" onclick="rqD('${l.id}')">مسح</button>` : `<button class="btn s sm" onclick="rqOpenQ('${encodeURIComponent(l.item || '')}')">فتح</button>`}</div>${ph ? `<div class="sub"><a href="tel:${esc(ph)}" class="btn s sm rp-icb" onclick="rqCalled('${l.id}')">${I('phone')} اتصال</a><button class="btn sm" onclick="rqWA('${l.id}')">${I('send')} إبلاغ واتساب</button></div>` : ''}</div>`;
       }).join('');
       else {
         const ex = !!nq || EXP['r_' + b.k], L = !ex && src.length > 6 ? src.slice(0, 5) : src;

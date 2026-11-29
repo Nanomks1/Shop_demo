@@ -1,4 +1,4 @@
-const CACHE = 'aziz-shop-v3-111';
+const CACHE = 'aziz-shop-v3-112';
 const ASSETS = [
   './',
   './index.html',

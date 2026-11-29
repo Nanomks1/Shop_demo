@@ -45,61 +45,185 @@ window.gdSave = () => {
   finish({ m, f, p, p2, n });
 };
 function gdDel(id) { const g = S.guide.find(x => x.id == id); if (g) del('guide', id, g.m + ' ' + g.f); }
-function rq() {
-  ask('تسجيل طلب زبون (سأل ولم نجد)', [
-    { k: 't', l: 'السلعة أو الموديل المطلوب (مثال: بوشيط A54 / شاشة iPhone 13)', v: '' },
-    { k: 'p', l: 'اسم الزبون ورقم هاتفه (اختياري — لإبلاغه بالواتساب فور توفرها)', v: '' }
-  ]).then(v => {
-    if (!v) return;
-    const item = v.t.trim(), ph = (v.p || '').trim();
-    if (!item) return toast('اكتب اسم السلعة المطلوبة');
-    commit('تم تسجيل الطلب', () => S.req.push({ id: uid(), t: ph ? item + ' — ' + ph : item, by: S.me, at: Date.now() }));
-  });
+/* ---------- طلبات الزبائن: حقول منفصلة (السلعة t · الاسم cn · الهاتف tel · العدد cnt) + الحالة (nt: أُبلغ) ---------- */
+const RQ_PH = /(?:00)?(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/g;
+const rqStrip = x => dg(x).replace(RQ_PH, '').replace(/[-–—:،.]/g, ' ').replace(/\s+/g, ' ').trim();
+function rqTel(txt) {   // استخراج رقم من نص حر (للسجلات القديمة)
+  const m = dg(txt || '').match(/(?:00)?(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/);
+  return m ? m[0].replace(/\D/g, '') : '';
 }
-function rqEd(id) {
+/* هاتف الإدخال: يقبل 06… و+212… و00212… وتسعة أرقام بلا صفر، ويُحفظ بصيغة محلية */
+function rqPh(s) {
+  let d = dg(s || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00212')) d = '0' + d.slice(5); else if (d.startsWith('212')) d = '0' + d.slice(3); else if (d.length == 9 && /^[567]/.test(d)) d = '0' + d;
+  return d;
+}
+/* قراءة الطلب: الجديد (v=2) حقول منفصلة، والقديم يُستخرج من النص الحر «سلعة — اسم هاتف» */
+function rqGet(q) {
+  if (q.v == 2) return { item: q.t || '', cn: q.cn || '', tel: q.tel || '' };
+  const t = String(q.t || ''), k = t.indexOf(' — ');
+  const item = rqStrip(k >= 0 ? t.slice(0, k) : t), cn = k >= 0 ? rqStrip(t.slice(k + 3)) : '';
+  return { item: item || rqStrip(t) || t, cn, tel: rqTel(t) };
+}
+const rqCnt = q => Math.max(1, +q.cnt || 1);
+const rqText = q => { const g = rqGet(q); return g.item + ' ' + g.cn + ' ' + g.tel; };
+const rqTelOf = q => rqGet(q).tel;
+const rqDays = q => Math.floor((Date.now() - Math.max(q.la || 0, q.at || 0)) / 864e5);
+const rqFresh = q => { const h = +lim('rqh') || 0; return !h || rqDays(q) <= h; };
+const rqLive = q => !q.nt && rqFresh(q);                                   // بانتظار الإبلاغ وغير قديم
+const rqForReport = q => rqFresh(q) && (!q.nt || S.cfg.rqn === 0);          // يظهر في التقرير
+function rqGroups(all) {   // تجميع الطلب الواحد (بالاسم المطبَّع) مع مجموع العدد
+  const M = new Map();
+  (S.req || []).forEach(q => {
+    if (!all && !rqForReport(q)) return;
+    const it = rqGet(q).item, k = nz(it) || q.id;
+    let g = M.get(k); if (!g) { g = { item: it, n: 0, ids: [], at: 0 }; M.set(k, g); }
+    g.n += rqCnt(q); g.ids.push(q.id); g.at = Math.max(g.at, q.at || 0);
+  });
+  return [...M.values()].sort((a, b) => b.n - a.n || b.at - a.at);
+}
+const rqAgeTxt = t => typeof dbtAgeTxt == 'function' ? dbtAgeTxt(Math.floor((Date.now() - (t || Date.now())) / 864e5)) : fd(t);
+function rqSugList() {   // اقتراحات الإدخال من موديلات المحل وطلبات سابقة
+  const set = new Set();
+  rndAll().forEach(i => {
+    if (i._jl == 'tp') return;
+    if (i._jl == 'ag') { if (i.d.title) set.add(i.d.title); return; }
+    if (i.sec == 'phones') set.add([i.brand, i.name].filter(Boolean).join(' '));
+    else if (i.sec == 'case') set.add('بوشيط ' + csNm(i));
+    else if (i.sec == 'glass') { const g = S.gg.find(x => x.id == i.gid); if (g) gMods(g, i.ty).forEach(m => set.add('أنتي كاس ' + m)); }
+    else if (i.sec == 'acc') set.add(acName(i));
+  });
+  (S.req || []).forEach(q => { const t = rqGet(q).item; if (t) set.add(t); });
+  return [...set].filter(Boolean).slice(0, 400);
+}
+function rqStock(txt) {   // أصناف متوفرة تطابق ما يكتبه الموظف الآن
+  if (String(txt || '').trim().length < 2) return [];
+  return rndAll().filter(i => i._jl != 'tp' && !jlIsZero(i) && rqMatch(txt, jlTextOf(i))).slice(0, 3).map(i => jlNameOf(i));
+}
+function rqForm(v, title) {
+  const p = ask(title, [
+    { k: 't', l: 'السلعة أو الموديل المطلوب (مثال: بوشيط A54 / شاشة iPhone 13)', v: v.t },
+    { k: 'cn', l: 'اسم الزبون (اختياري)', v: v.cn },
+    { k: 'tel', l: 'هاتفه (اختياري — لإبلاغه بالواتساب فور توفرها)', t: 'tel', v: v.tel }
+  ]);
+  const tEl = $('f_t');
+  if (tEl && $('sh')) {
+    $('sh').insertAdjacentHTML('beforeend', `<datalist id="rq_dl">${rqSugList().map(x => `<option value="${esc(x)}">`).join('')}</datalist>`);
+    tEl.setAttribute('list', 'rq_dl'); tEl.setAttribute('autocomplete', 'off');
+    if (S.cfg.rqa !== 0) {   // تلميح غير مانع: السلعة متوفرة أصلاً
+      const lb = tEl.closest('label'), h = document.createElement('div');
+      h.id = 'rq_hint'; h.className = 'm rq-hint'; h.hidden = true;
+      if (lb) lb.insertAdjacentElement('afterend', h);
+      let tm = 0;
+      const up = () => { const r = rqStock(tEl.value); h.hidden = !r.length; h.textContent = r.length ? '⚠ يبدو أنها متوفرة في المحل: ' + r.join('، ') : ''; };
+      tEl.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(up, 250); });
+      up();
+    }
+  }
+  return p;
+}
+async function rq(pre) {
+  let v = { t: typeof pre == 'string' ? pre : '', cn: '', tel: '' };
+  for (;;) {
+    const r = await rqForm(v, 'تسجيل طلب زبون (سأل ولم نجد)');
+    if (!r) return;
+    v = { t: r.t.trim(), cn: r.cn.trim(), tel: r.tel.trim() };
+    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); continue; }
+    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); continue; }
+    break;
+  }
+  const tel = rqPh(v.tel);
+  if (!tel && !v.cn && S.cfg.rqm !== 0) {   // طلب متكرر بلا هاتف ولا اسم: يزداد العدد بدل تكرار البطاقة
+    const m = S.req.find(q => { const g = rqGet(q); return !q.nt && !g.tel && !g.cn && nz(g.item) == nz(v.t); });
+    if (m) { const n = rqCnt(m) + 1; return commit('زِيد عدد الطلب إلى ×' + n, () => { m.cnt = n; m.la = Date.now(); }); }
+  }
+  commit('تم تسجيل الطلب', () => S.req.push({ id: uid(), v: 2, t: v.t, ...(v.cn ? { cn: v.cn } : {}), ...(tel ? { tel } : {}), by: S.me, at: Date.now() }));
+}
+async function rqEd(id) {
   const q = S.req.find(x => x.id == id); if (!q) return;
-  ask('تعديل طلب الزبون', [{ k: 't', l: 'الطلب (مع رقم الهاتف إن وجد)', t: 'area', v: q.t }]).then(v => {
-    const t = v && v.t.trim(); if (!t) return;
-    commit('تم تعديل الطلب', () => { q.t = t; });
+  const g = rqGet(q); let v = { t: g.item, cn: g.cn, tel: g.tel, cnt: String(rqCnt(q)) };
+  for (;;) {
+    const r = await ask('تعديل طلب الزبون', [
+      { k: 't', l: 'السلعة المطلوبة', v: v.t },
+      { k: 'cn', l: 'اسم الزبون (اختياري)', v: v.cn },
+      { k: 'tel', l: 'هاتفه (اختياري)', t: 'tel', v: v.tel },
+      { k: 'cnt', l: 'عدد الزبائن الذين سألوا (للطلب بلا هاتف)', t: 'tel', v: v.cnt }
+    ]);
+    if (!r) return;
+    v = { t: r.t.trim(), cn: r.cn.trim(), tel: r.tel.trim(), cnt: r.cnt.trim() };
+    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); continue; }
+    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); continue; }
+    break;
+  }
+  const tel = rqPh(v.tel), n = tel ? 1 : Math.max(1, parseInt(dg(v.cnt), 10) || 1);
+  commit('تم تعديل الطلب', () => {
+    q.v = 2; q.t = v.t;
+    if (v.cn) q.cn = v.cn; else delete q.cn;
+    if (tel) q.tel = tel; else delete q.tel;
+    if (n > 1) q.cnt = n; else delete q.cnt;
   });
 }
 function rqD(id) {
   commit('تم مسح الطلب', () => { S.req = S.req.filter(r => r.id != id); });
   if (SH && $('sh') && !$('sh').querySelector('[id^="rqa_"]')) setTimeout(() => { if (SH) finish(null); }, 60);
 }
-function rqTel(txt) {
-  const s = String(txt || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  const m = s.match(/(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/);
-  return m ? m[0].replace(/\D/g, '') : '';
+/* الإبلاغ: واتساب أو اتصال يسجّلان «أُبلغ» تلقائياً، وزر ✓ للإبلاغ المباشر */
+function rqCalled(id) {
+  const q = S.req.find(x => x.id == id);
+  if (q && !q.nt) { q.nt = Date.now(); q.nb = S.me; save(); setTimeout(() => { if (!SH) render(); }, 700); }
+}
+function rqMark(id) {
+  const q = S.req.find(x => x.id == id); if (!q) return;
+  commit('تم تسجيل الإبلاغ', () => { q.nt = Date.now(); q.nb = S.me; });
+  const el = $('rqa_' + id);
+  if (el) { el.remove(); if (SH && !$('sh').querySelector('[id^="rqa_"]')) finish(null); }
 }
 function rqWA(id) {
   const q = S.req.find(x => x.id == id); if (!q) return;
-  const ph = rqTel(q.t); if (!ph) return toast('لا يوجد رقم هاتف في هذا الطلب');
-  const clean = q.t.replace(/(?:\+?212|0)[\s\-.]*[567](?:[\s\-.]*\d){8}/, '').replace(/[-–—:،.]/g, ' ').trim();
+  const g = rqGet(q), ph = g.tel; if (!ph) return toast('لا يوجد رقم هاتف في هذا الطلب');
   const msg = typeof waMsg == 'function'
-    ? waMsg('req', { الطلب: clean || 'السلعة المطلوبة' })
-    : `مرحباً، بخصوص طلبك (${clean || 'السلعة المطلوبة'}) فقد توفرت لدينا في ${shopName()}. مرحباً بك!`;
+    ? waMsg('req', { الطلب: g.item || 'السلعة المطلوبة' })
+    : `مرحباً، بخصوص طلبك (${g.item || 'السلعة المطلوبة'}) فقد توفرت لدينا في ${shopName()}. مرحباً بك!`;
+  if (!q.nt) { q.nt = Date.now(); q.nb = S.me; }
+  save();
   location.href = 'https://wa.me/' + rnum(ph) + '?text=' + encodeURIComponent(msg);
 }
+const rqBtns = (q, mini) => {
+  const ph = rqGet(q).tel;
+  return (ph ? `<a href="tel:${esc(ph)}" class="btn s sm rp-icb" onclick="rqCalled('${q.id}')">${I('phone')} اتصال</a><button class="btn sm" onclick="rqWA('${q.id}')">${I('send')} إبلاغ واتساب</button>` : '')
+    + (!q.nt ? `<button class="btn s sm" onclick="rqMark('${q.id}')">✓ أُبلغ</button>` : '')
+    + (mini ? '' : `<button class="btn s sm" onclick="rqEd('${q.id}')">تعديل</button>`)
+    + `<button class="btn s sm del" onclick="${mini ? `reqDismiss('${q.id}')` : `rqD('${q.id}')`}">${mini ? 'مسح الطلب' : 'مسح'}</button>`;
+};
 function rqCard(q) {
-  const ph = rqTel(q.t);
-  return `<div class="card"><div class="row2"><b class="f1">${esc(q.t)}</b></div>`
-    + `<div class="m"><bdi>${fd(q.at)}</bdi>${q.by ? ' · ' + esc(q.by) : ''}${ph ? ` · هاتف: <bdi>${esc(ph)}</bdi>` : ''}</div>`
-    + `<div class="sub">${ph ? `<a href="tel:${esc(ph)}" class="btn s sm rp-icb">${I('phone')} اتصال</a><button class="btn sm" onclick="rqWA('${q.id}')">${I('send')} إبلاغ واتساب</button>` : ''}<button class="btn s sm" onclick="rqEd('${q.id}')">تعديل</button><button class="btn s sm del" onclick="rqD('${q.id}')">مسح</button></div></div>`;
+  const g = rqGet(q), n = rqCnt(q);
+  return `<div class="card ${q.nt ? 'rp-ok' : ''}"><div class="row2"><b class="f1">${esc(g.item)}${n > 1 ? ` <span class="rq-n">×${n}</span>` : ''}</b></div>`
+    + `<div class="m">${g.cn ? '<bdi>' + esc(g.cn) + '</bdi> · ' : ''}${g.tel ? 'هاتف: <bdi>' + esc(g.tel) + '</bdi> · ' : ''}<bdi>${esc(rqAgeTxt(q.at))}</bdi>${q.by ? ' · ' + esc(q.by) : ''}${q.nt ? ` · <span class="jl-ok">أُبلغ ${esc(rqAgeTxt(q.nt))}${q.nb ? ' · ' + esc(q.nb) : ''} ✓</span>` : ''}</div>`
+    + `<div class="sub">${rqBtns(q)}</div></div>`;
 }
 function rqList() {
-  const n = nz(V.q || '');
-  const L = (S.req || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0)).filter(q => !n || nzHit(nz(q.t), V.q, n));
-  return L.map(rqCard).join('') || emptyBox('لا توجد طلبات زبائن مسجلة حالياً', 'اضغط على «+ تسجيل طلب زبون» لتدوين أي سلعة سأل عنها زبون ولم يجدها');
+  const n = nz(V.q || ''), f = V.rqf || 'a';
+  let L = (S.req || []).slice().sort((a, b) => (!!a.nt - !!b.nt) || (b.at || 0) - (a.at || 0));
+  if (n) L = L.filter(q => nzHit(nz(rqText(q)), V.q, n));
+  if (f == 't') L = L.filter(q => rqGet(q).tel); else if (f == 'n') L = L.filter(q => q.nt);
+  return L.map(rqCard).join('') || emptyBox('لا توجد طلبات زبائن مطابقة', 'اضغط على «+ تسجيل طلب زبون» لتدوين أي سلعة سأل عنها زبون ولم يجدها');
 }
-VW.req = () => ({
-  t: 'طلبات الزبائن',
-  h: `<button class="btn" onclick="rq()">+ تسجيل طلب زبون (سأل ولم نجد)</button>`
-    + `<div class="sec-panel">`
-    + `<div class="m" style="margin-bottom:4px">إجمالي الطلبات: <b>${(S.req || []).length}</b> · تظهر أيضاً في التقرير اليومي</div>`
-    + `<input class="rp-srch" placeholder="ابحث في الطلبات: موديل، سلعة، أو رقم..." value="${esc(V.q || '')}" oninput="V.q=this.value;$('rql').innerHTML=rqList()">`
-    + `</div><div id="rql">${rqList()}</div>`
-});
+function rqF() { if ($('rql')) $('rql').innerHTML = rqList(); const c = $('rq_q_clr'); if (c) c.hidden = !V.q; }
+function rqClrQ() { V.q = ''; const i = $('rq_q'); if (i) { i.value = ''; i.focus(); } rqF(); }
+const rqOpenQ = e => go('req', { q: decodeURIComponent(e) });
+VW.req = () => {
+  const A = S.req || [], live = A.filter(rqLive).length, nt = A.filter(q => q.nt).length, f = V.rqf || 'a';
+  const chip = (k, l) => `<button class="tag ${f == k ? 'on' : ''}" onclick="V.rqf='${k}';render()">${l}</button>`;
+  return {
+    t: 'طلبات الزبائن',
+    h: `<button class="btn" onclick="rq()">+ تسجيل طلب زبون (سأل ولم نجد)</button>`
+      + `<div class="m rq-sum">الكل: <b>${A.length}</b> · بانتظار الإبلاغ: <b>${live}</b> · أُبلغوا: <b>${nt}</b></div>`
+      + `<div class="q-wrap"><input id="rq_q" placeholder="ابحث في الطلبات: سلعة، اسم، أو رقم..." value="${esc(V.q || '')}" oninput="V.q=this.value;rqF()"><button id="rq_q_clr" type="button" class="q-clr" ${V.q ? '' : 'hidden'} onclick="rqClrQ()" aria-label="مسح البحث">✕</button></div>`
+      + `<div class="sec-panel dbt-tabs"><div class="sec-tags">${chip('a', 'الكل')}${chip('t', 'برقم هاتف')}${chip('n', 'أُبلغوا')}</div></div>`
+      + `<div id="rql">${rqList()}</div>`
+  };
+};
 function bcNewRp() { $('sh').innerHTML = ''; const rec = { imei: BCODE }; sheetOpen(v => rDone(v, rec)); rForm(rec); }
 BCX.push(() => `<button class="btn s sm" onclick="bcNewRp()">${I('tool')} + استلام صيانة</button>`);
 BCM.push(c => { const nc = nz(c); return S.rp.filter(r => r.imei && nz(r.imei).includes(nc)).map(r => rc(r)).join(''); });

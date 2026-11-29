@@ -169,7 +169,7 @@ function glB(g) {   // بطاقة نتيجة البحث: كل أنواع الز�
     return `<div class="row2 gl-trow" onclick="event.stopPropagation();glGoS('${g.id}',${j},${k0})"><span class="dotl" style="background:${DT[s]}"></span><span class="f1">${esc(t)}</span>${pr}<span class="m"><bdi class="ltr">${i ? (gEst(i, g) ? '≈' : '') + gTot(i, g) : '—'}</bdi></span></div>`;
   }).join('') + '</div>', colG(g));
 }
-const glReqT = (g, m) => 'أنتي كاس ' + (((g.br || {})[m]) ? g.br[m] + ' ' : '') + m;   // اسم السلعة لتنبيه طلب الزبون مع الماركة
+const glReqT = (g, m) => 'أنتي كاس زجاج ' + (((g.br || {})[m]) ? g.br[m] + ' ' : '') + m + ' ' + (g.models || []).join(' ');   // اسم السلعة لتنبيه طلب الزبون مع الماركة
 function glC(gid, j, k, d) { const m = S.gg.find(x => x.id == gid).models[k], ty = S.tags.glass[j]; if (d < 0) { const it0 = gitem(gid, ty); if (!(it0 && it0.stock && it0.stock[m] > 0)) return toast('العدد 0 بالفعل'); } glDo((d < 0 ? 'بيع ' : 'إضافة ') + m + (d < 0 ? ' (−1)' : ' (+1)'), () => { const i = glGet(gid, ty); i.stock[m] = Math.max(0, (i.stock[m] || 0) + d); touch(i, jlAutoCf()); }); if (d > 0) reqChk(glReqT(S.gg.find(x => x.id == gid), m)); }
 function glLv(gid, j, k, l) { const m = S.gg.find(x => x.id == gid).models[k], ty = S.tags.glass[j]; glDo('تم: ' + (l == 'r' ? 'نفد' : l == 'y' ? 'قليل' : lvN(l) + '+') + ' — ' + m, () => { const i = glGet(gid, ty); i.lv = i.lv || {}; i.lv[m] = l; delete i.stock[m]; touch(i, 1); }); if (l != 'r') reqChk(glReqT(S.gg.find(x => x.id == gid), m)); }
 function glEx(gid, j, k) {

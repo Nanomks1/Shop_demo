@@ -23,7 +23,7 @@ const scopeChips = () => [['', 'الكل'], ...SRCH.map(p => [p.k, p.l])].map(([
 /* مصادر بحث إضافية: الصيانة، طلبات الزبائن، دليل أسعار الإصلاح */
 SRCH.push(
   { k: 'rp', l: 'صيانة', run: (n, Q) => S.rp.filter(r => nzHit(nzOf(r, rpText), Q, n)).sort((x, y) => (y.t0 || 0) - (x.t0 || 0)).slice(0, 20).map(rc) },
-  { k: 'req', l: 'طلبات الزبائن', run: (n, Q) => S.req.filter(q => nzHit(nz(q.t), Q, n)).slice(0, 20).map(q => typeof rqCard == 'function' ? rqCard(q) : `<div class="card"><div class="m">${fd(q.at)} · ${esc(q.by || '')}</div><div>${esc(q.t)}</div><div class="sub">${rqTel(q.t) ? `<button class="btn s sm" onclick="rqWA('${q.id}')">واتساب</button>` : ''}<button class="btn s sm" onclick="rqD('${q.id}')">مسح</button></div></div>`) },
+  { k: 'req', l: 'طلبات الزبائن', run: (n, Q) => S.req.filter(q => nzHit(nz(typeof rqText == 'function' ? rqText(q) : q.t), Q, n)).slice(0, 20).map(q => typeof rqCard == 'function' ? rqCard(q) : `<div class="card"><div class="m">${fd(q.at)} · ${esc(q.by || '')}</div><div>${esc(q.t)}</div><div class="sub">${rqTel(q.t) ? `<button class="btn s sm" onclick="rqWA('${q.id}')">واتساب</button>` : ''}<button class="btn s sm" onclick="rqD('${q.id}')">مسح</button></div></div>`) },
   { k: 'gd', l: 'أسعار الإصلاح', run: (n, Q) => S.guide.filter(g => nzHit(nz(g.m + ' ' + g.f + ' ' + (g.n || '')), Q, n)).slice(0, 20).map(gdCard) }
 );
 function scSet(k) { SC = k; const b = $('sc'); if (b) b.innerHTML = scopeChips(); sq(Q, 1); }
@@ -39,7 +39,7 @@ function srch(q) {
     const r = p.run(n, q);
     if (r.length) o.push((SC ? '' : `<h3>${p.l} <span class="m">(${r.length})</span></h3>`) + r.join(''));
   });
-  return o.join('') || emptyBox('لا توجد نتائج مطابقة لبحثك');
+  return o.join('') || (emptyBox('لا توجد نتائج مطابقة لبحثك') + `<button class="btn" onclick="rq(${esc(JSON.stringify(String(q)))})">+ سجّله كطلب زبون</button>`);
 }
 function sq(q, now) {
   if (q && !QP) { QP = 1; history.pushState({ V, q: 1 }, ''); }
@@ -62,7 +62,7 @@ function homeQuickBar() {
   const rpIn = S.rp.filter(r => r.st == 'in').length;
   const rpRd = S.rp.filter(r => r.st == 'rd').length, rpOk = S.rp.filter(r => r.st == 'rd' && r.res != 'fail' && r.res != 'ref').length;
   const need = typeof repNeedCount == 'function' ? repNeedCount() : (typeof invLines == 'function' ? invLines(false).length : 0);
-  const rq = (S.req || []).length;
+  const rq = (S.req || []).filter(q => typeof rqLive == 'function' ? rqLive(q) : true).length;
   const P = (cls, on, icn, n, l, sub) => `<button class="qpill ${cls}" onclick="${on}"><div class="qic">${ic(icn)}</div><div class="qn">${n}</div><div class="ql">${l}</div>${sub ? `<div class="qs">${sub}</div>` : ''}</button>`;
   return `<div class="qwrap"><div class="qbar cmp">`
     + P('rp', `go('rp',{tab:'${rpOk ? 'rd' : rpRd ? 'nf' : 'in'}'})`, 'tool', rpIn + rpRd, 'في الصيانة', rpRd ? rpRd + ' جاهز للتسليم' : '')

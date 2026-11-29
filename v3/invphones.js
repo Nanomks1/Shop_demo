@@ -64,6 +64,7 @@ const phSt = i => phGSt(phGroup(i));
 const stkL = () => ph().filter(i => av(i) > 0).sort((a, b) => (a.brand + a.name).localeCompare(b.brand + b.name));
 const stkGroups = () => phGroupsOf(ph().filter(i => av(i) > 0)).sort((a, b) => (a.brand + a.name).localeCompare(b.brand + b.name));
 const stkN = i => [i.brand, i.name, i.color, i.ram, i.cap].filter(Boolean).join(' ');
+const phReqT = o => [o.brand, o.name, o.ram, o.cap].filter(Boolean).join(' ');   // نص تنبيه طلب الزبون
 /* ---------- بطاقة الموديل: دوائر الألوان (اضغط الدائرة ثم − بيع / + إضافة · ضغطة مطولة = تصحيح العدد) ---------- */
 let PHS = '', PLT = 0, PLF = 0;
 function phLPs(id) { PLF = 0; clearTimeout(PLT); PLT = setTimeout(() => { PLF = 1; if (navigator.vibrate) navigator.vibrate(20); phCnt(id); }, 550); }
@@ -87,7 +88,7 @@ function phCnt(id) {
     if (n < rsQ(i)) return toast('العدد أقل من المحجوز (' + rsQ(i) + ')');
     if (n === old) return;
     commit('تصحيح العدد: ' + stkN(i) + ' ← ' + n, () => { i.cnt = n; phSoldFix(i); if (n > old) phStpFix(i); touch(i, 1); });
-    if (n > old) reqChk(i.brand + ' ' + i.name, 1);
+    if (n > old) reqChk(phReqT(i), 1);
   });
 }
 function phDots(g, cmp) {
@@ -301,7 +302,7 @@ function phC(id, d) {
   if (d < 0 && rsQ(i) > 0 && av(i) <= 0) return toast('كل القطع محجوزة: سلّم الحجز أو ألغِه أولاً');
   if (d < 0 && i.cnt <= 0) return toast('العدد 0 بالفعل: لا توجد قطع للبيع');
   commit(d < 0 ? 'بيع ' + i.brand + ' ' + i.name + ' (−1)' : 'إضافة ' + i.brand + ' ' + i.name + ' (+1)', () => { i.cnt = Math.max(0, i.cnt + d); phSoldFix(i); if (d > 0) phStpFix(i); touch(i, jlAutoCf()); });
-  if (d > 0) return reqChk(i.brand + ' ' + i.name);
+  if (d > 0) return reqChk(phReqT(i));
 }
 /* الإضافة: ابحث أولاً، فإن وُجد الهاتف أضف الكمية بدل إعادة الكتابة */
 let PQ = '';
@@ -348,7 +349,7 @@ function phDone(v, r) {
     if (dupIm) { sure('رقم IMEI هذا موجود مسبقاً في ' + dupIm + '. هل تتابع الحفظ؟', 'متابعة', false).then(y => { if (y) phDone({ ...v, _ok: 1 }, r); else setTimeout(() => { sheetOpen(x => phDone(x, r)); phForm({ ...(r || {}), ...v }); }, 220); }); return; }
   }
   delete v._ok; const more = v._more; delete v._more;
-  if (v.add !== undefined) { commit('أُضيفت الكمية', () => { r.cnt += v.add; phStpFix(r); touch(r, 1); }); reqChk(r.brand + ' ' + r.name, 1); return; }
+  if (v.add !== undefined) { commit('أُضيفت الكمية', () => { r.cnt += v.add; phStpFix(r); touch(r, 1); }); reqChk(phReqT(r), 1); return; }
   if (r && r.id && S.items.includes(r)) {
     if (!can('price')) v.price = r.price;
     const cntChg = r.cnt !== v.cnt, nk = phKey(v), ok0 = phKey(r), col = x => x.color || '';
@@ -364,7 +365,7 @@ function phDone(v, r) {
         } else { Object.assign(r, v); phSoldFix(r); if (cntChg) { phStpFix(r); touch(r, 1); } else { r.by = S.me; if (jlAutoCf()) r.cf = Date.now(); } }
         if (ap) sib.forEach(i => { i.price = v.price; touch(i); });
       });
-      if (cntChg && v.cnt > 0) reqChk(r.brand + ' ' + r.name, 1);
+      if (cntChg && v.cnt > 0) reqChk(phReqT(r), 1);
     };
     const A = (l, o) => ask('تأكيد', [{ k: 'a', l, t: 'sel', o, v: o[0] }], 'متابعة');
     if (dup) setTimeout(() => A('يوجد هاتف مطابق بنفس اللون (' + dup.cnt + ' قطعة). ماذا أفعل؟', ['دمج العددين', 'حفظ كما هو (منفصلين)']).then(x => { if (!x) return toast('أُلغي التعديل'); run(x.a == 'دمج العددين' ? dup : null, 0); }), 350);
@@ -379,7 +380,7 @@ function phDone(v, r) {
   });
   if (more == 2) setTimeout(() => { sheetOpen(x => phDone(x, PR)); phForm({ brand: v.brand, name: v.name, color: v.color, ram: v.ram, cap: v.cap, cond: v.cond, price: v.price, cnt: 1 }); }, 350);
   else if (more) setTimeout(phAdd, 350);
-  else if (v.cnt > 0) reqChk(v.brand + ' ' + v.name, 1);
+  else if (v.cnt > 0) reqChk(phReqT(v), 1);
 }
 function phDelF(id) { finish(null); setTimeout(() => { const i = find(id); if (i) del('items', id, i.brand + ' ' + i.name); }, 450); }
 /* الحجز: قائمة الحجوزات + حجز جديد + تسليم/إلغاء */

@@ -128,6 +128,7 @@ function csBr0(i) {
 }
 const CSBC = new WeakMap();
 const csBr = i => { let c = CSBC.get(i); if (!c || c.v !== ST.ver) { c = { v: ST.ver, b: csBr0(i) }; CSBC.set(i, c); } return c.b; };
+const csReqT = i => ['بوشيط', csBr(i), i.name, ...(i.cp || [])].filter(Boolean).join(' ');   // نص تنبيه طلب الزبون
 const csExtra = i => csBr(i) + ' ' + (i.ty || '') + ' ' + (i.cp || []).join(' ');   // يُضاف لنص البحث (nzText)
 const csMP = i => !!i.stp && csTot(i) <= (i.stpN || 0);   // موديل موقوف بالكامل: يعود إذا زاد مجموعه
 const csTot = i => (csN(i).v || []).reduce((a, x) => a + x.n, 0);
@@ -229,7 +230,7 @@ function csDo(id, label, fn) {
 const csShR = id => { if (SH && $('sh') && $('sh').querySelector(`h3[data-cs="${id}"]`)) csSheetR(id); };
 /* ---------- نافذة الموديل: − / + لكل لون ---------- */
 let CQ = '', CSCODE = '', CSD = {}, CSUP = 0, CSVMC = 0;   // CSUP = موديل زادت كميته أثناء النافذة (لفحص طلبات الزبائن عند الإغلاق)
-function csClosed() { const id = CSUP; CSUP = 0; const i = id && find(id); if (i) reqChk('بوشيط ' + i.name, 1); }
+function csClosed() { const id = CSUP; CSUP = 0; const i = id && find(id); if (i) reqChk(csReqT(i), 1); }
 const csGo = (f, id) => { finish(null); setTimeout(() => window[f](id), 450); };
 const csGoV = (f, id, vid) => { finish(null); setTimeout(() => window[f](id, vid), 450); };
 function csOpen(id) { if (!find(id)) return; CSUP = 0; csSheetR(id); sheetOpen(csClosed); }
@@ -259,7 +260,7 @@ function csC(id, vid, d) {
     const y = r.v.find(z => z.id == vid), was = y.n;
     y.n = Math.max(0, y.n + d); if (d < 0) csOut(r, y, was); touch(r, jlAutoCf());
   });
-  if (d > 0) reqChk('بوشيط ' + it.name);
+  if (d > 0) reqChk(csReqT(it));
   csShR(id);
 }
 function csS(id, vid, d) { if (d > 0) CSUP = id; csC(id, vid, d); }
@@ -297,7 +298,7 @@ function csCnt(id, vid) {
     if (!v || String(v.n).trim() === '') return;
     const n = ci(v.n), old = x.n; if (n === old) return;
     csDo(id, 'تصحيح العدد: ' + csNm(i) + ' (' + (x.c || 'عام') + ') ← ' + n, r => { const y = r.v.find(z => z.id == vid); y.n = n; csOut(r, y, old); touch(r, 1); });
-    if (n > old) reqChk('بوشيط ' + i.name, 1);
+    if (n > old) reqChk(csReqT(i), 1);
   });
 }
 function csX(id, vid) {
@@ -556,7 +557,7 @@ function buyC(id) {
       touch(it, 1);
       if (typeof rcLogIn == 'function' && parts.length) rcLogIn('case', it.id, it.id, 'بوشيط ' + it.name, parts.join('، '));
     });
-    if (hadAdd) reqChk('بوشيط ' + it.name, 1);
+    if (hadAdd) reqChk(csReqT(it), 1);
   });
 }
 /* تحويل البيانات القديمة عند الإقلاع (يُحفظ مع أول حفظ عادي) */
