@@ -14,7 +14,7 @@ HK.save.push(() => {
   });
 });
 /* ---------- الإعدادات (يضبطها المدير من: المزيد ← شراء المستعمل) ---------- */
-const USD0 = { cin: 1, imei: 1, tel: 0, img: 0, chk: 0, vl: 1, dup: 1, rn: 3, rd: 7, sr: 1, cn: 0, edh: 24, fl: 1, st: 1, ds: 0, rb: 1, bx: 1, rp: 1, hb: 1, pdd: 14, px: 1000 };
+const USD0 = { cin: 1, imei: 1, tel: 0, img: 0, chk: 0, vl: 1, dup: 1, rn: 3, rd: 7, sr: 1, cn: 0, edh: 24, fl: 1, st: 1, ds: 0, rb: 1, bx: 1, rp: 1, hb: 1, pdd: 14, px: 1000, pimg: 0 };
 const USD_CHK0 = ['iCloud / حساب Google مفتوح', 'الشاشة واللمس', 'البطارية', 'الكاميرا والبصمة', 'العلبة والشاحن'];
 const usdC = k => { const v = (S.cfg.usd || {})[k]; return v === undefined ? USD0[k] : v; };
 const usdChkL = () => Array.isArray((S.cfg.usd || {}).chkL) ? S.cfg.usd.chkL : USD_CHK0;
@@ -52,6 +52,17 @@ function usPendN(k) {   // عدد السجلات المعلّقة (لم تدخل
 }
 const usRpLine = () => { const n = usPendN('rp'); return n ? 'مستعمل: ' + n + ' هاتف مشترى لم يدخل المخزون' : ''; };
 const usRpHtml = () => { const n = usPendN('rp'); return n ? `<div class="card ntc"><span class="f1">${I('alert')} <b>المستعمل:</b> ${n} هاتف مشترى لم يدخل المخزون</span><button class="btn s sm" onclick="go('usd',{uf:'pend'})">افتح</button></div>` : ''; };
+/* ---------- مسح صور السجلات القديمة (اختياري، الافتراضي لا يمسح؛ يبقى السجل وتُمسح الصورة فقط) ---------- */
+const USD_PI = [0, 90, 180, 365];
+function usdClean() {
+  const d = usdC('pimg'); if (!d) return;
+  const lo = Date.now() - d * 864e5; let chg = 0;
+  (S.used || []).forEach(u => {
+    if (u && u.id && (u.at || 0) < lo && (u.img || IMG[u.id])) { u.img = ''; u.imgx = 1; delete IMG[u.id]; MEDIA.del(u.id).catch(e => errLog('حذف صورة قديمة: ' + (e && e.message || e))); chg = 1; }
+  });
+  if (chg) save();
+}
+HK.render.push(usdClean);
 /* ---------- فحوص الإدخال ---------- */
 function usDup(imei, selfId) {
   const me = selfId ? S.used.find(x => x.id == selfId) : null, own = me ? usItem(me) : null;
@@ -217,6 +228,7 @@ async function usCommit(rec, v) {
       if (!v.img && IMG[live.id]) delImg(live.id);
       if (v.img && v.img.startsWith('data:image')) { putImg(live.id, v.img); v.img = 'idb:' + live.id; }
       Object.assign(live, v, { lb: S.me });
+      if (v.img) delete live.imgx;
     });
     return;
   }
@@ -315,6 +327,7 @@ const usedCard = u => {
     + (u.repTxt ? `<div class="m">روپريز مقابل: ${esc(u.repTxt)}${u.diff ? ' · الفرق ' + (xn(u.diff) < 0 ? 'دفعه المحل' : 'المقبوض') + ': <b>' + esc(String(u.diff).replace('-', '')) + ' درهم</b>' : ''}</div>` : '')
     + (u.imei ? `<div class="m">IMEI: <bdi class="ltr">${esc(u.imei)}</bdi></div>` : '')
     + (Array.isArray(u.chk) && L.length ? (un.length ? `<div class="m">لم يُفحص: ${esc(un.join('، '))}</div>` : '<div class="m">تم فحص كل البنود ✓</div>') : '')
+    + (u.imgx && !u.img ? '<div class="m">حُذفت الصورة تلقائياً بعد المدة المحددة</div>' : '')
     + (u.note ? `<div class="m">${esc(u.note)}</div>` : '')
     + usMeta(u) + usActs(u) + '</div>';
 };
@@ -324,7 +337,7 @@ const usedMini = u => `<div class="card row2 us-pick" onclick="usGoQ('${u.id}')"
 const usHay = u => (usFull() ? [u.dev, u.name, u.cin, u.tel, u.imei, u.note, u.repTxt] : [u.dev, u.imei, u.note, u.repTxt]).concat(u.repOf ? ['روپريز'] : [], [USL[usState(u)]]).join(' ');
 const usMatch = (u, n, q) => nzHit(nz(usHay(u)), q, n);
 /* ---------- الشاشة: شرائح الفلترة والقائمة ---------- */
-const usdFlt = { pend: u => usState(u) == 'pend', nocin: u => !u.cin, noimg: u => !u.img, rep: u => !!u.repOf };
+const usdFlt = { pend: u => usState(u) == 'pend', nocin: u => !u.cin, noimg: u => !u.img && !u.imgx, rep: u => !!u.repOf };
 function usChips() {
   const L = S.used || [], c = k => L.filter(usdFlt[k]).length;
   const A = [['', 'الكل', L.length], ['pend', 'لم يدخل المخزون', c('pend')], ...(usFull() ? [['nocin', 'بدون CIN', c('nocin')], ['noimg', 'بدون صورة', c('noimg')]] : []), ['rep', 'روپريز', c('rep')]];
@@ -373,6 +386,13 @@ function usExpGo(d) {
 function usdSet(k, v) { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.cfg.usd = S.cfg.usd || {}; if (v === undefined) delete S.cfg.usd[k]; else S.cfg.usd[k] = v; }); }
 const usdCyc = (k, n) => usdSet(k, (usdC(k) + 1) % n);
 const usdTog = k => usdSet(k, usdC(k) ? 0 : 1);
+function usdPimg() {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const nx = USD_PI[(USD_PI.indexOf(usdC('pimg')) + 1) % USD_PI.length];
+  if (!nx) return usdSet('pimg', 0);
+  const n = (S.used || []).filter(u => u.img && (u.at || 0) < Date.now() - nx * 864e5).length;
+  sure('مسح صور المستعمل الأقدم من ' + nx + ' يوماً؟' + (n ? ' سيُمسح الآن ' + n + ' صورة ولا يمكن استرجاعها.' : ''), 'تفعيل').then(y => { if (y) usdSet('pimg', nx); });
+}
 const usdPx = () => usdSet('px', ({ 800: 1000, 1000: 1400 })[usdC('px')] || 800);
 function usdNum(k, l) {
   if (!isAdmin()) return toast('للمدير فقط');
@@ -412,7 +432,8 @@ VW.st_usd = () => ({
     + row('يُعدّ معلّقاً إن مرّت عليه أقل من (أيام، 0 = بلا حد)', "usdNum('pdd','عدد الأيام')", usdC('pdd') ? usdC('pdd') + ' يوماً' : 'بلا حد')
     + '<h3>الصور</h3>'
     + row('دقة الصورة', 'usdPx()', usdC('px') + ' بكسل')
-    + '<p class="m">الدقة الأعلى أوضح لقراءة رقم البطاقة لكنها تستهلك مساحة المزامنة أكثر.</p>'
+    + row('مسح صور السجلات القديمة بعد', 'usdPimg()', usdC('pimg') ? usdC('pimg') + ' يوماً' : 'لا تُمسح')
+    + '<p class="m">الدقة الأعلى أوضح لقراءة رقم البطاقة لكنها تستهلك مساحة المزامنة أكثر. المسح يزيل الصورة فقط ويبقى السجل؛ وقد تكون الصورة مرجعك الوحيد لهوية البائع، فاختر مدة تناسب المحل.</p>'
 });
 MORE.push({ g: 'sec', o: 45, l: 'شراء المستعمل', d: 'إلزامية الحقول وقائمة الفحص والتنبيهات والخصوصية والتقرير', fn: "go('st_usd')" });
 /* ---------- التسجيل في البحث والباركود ---------- */
