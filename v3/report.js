@@ -260,6 +260,7 @@
     if (mode == 'all') {
       if (c.rr) { const x = rpLine(); if (x) o.push(x); }
       if (c.rd) { const x = dbLine(); if (x) o.push(x); }
+      { const x = typeof usRpLine == 'function' ? usRpLine() : ''; if (x) o.push(x); }
       if (c.stRnd) { const stl = rnd().length; if (stl) o.push('تنبيه: ' + stl + ' صنف لم يُؤكَّد منذ أكثر من ' + lim('stale') + ' أيام'); }
     }
     if ((mode == 'all' || mode == 'topup') && !c.hs.includes('topup') && typeof tpSummary == 'function') {
@@ -400,6 +401,7 @@
       }
       if (c.tpSum) h += tpReportBox(ts);
     }
+    if (!nq && F == 'all' && typeof usRpHtml == 'function') h += usRpHtml();
     if (!nq && tin.length) h += rinBoxHtml(tin);
     let anyRow = false;
     B.forEach(b => {

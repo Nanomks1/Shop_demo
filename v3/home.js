@@ -15,7 +15,7 @@ const SECS = [
 ];
 /* شارة عدد النواقص على كل قسم (تُحسب مرة لكل رسم للرئيسية) */
 let NBC = {};
-const scn = k => { const n = NBC[{ case: 'pochette', tp: 'topup' }[k] || k] || 0; return n ? `<span class="scn" aria-label="${n} ناقص">${n}</span>` : ''; };
+const scn = k => { if (k == 'usd') { const u = typeof usPendN == 'function' ? usPendN('hb') : 0; return u ? `<span class="scn" aria-label="${u} بانتظار الإدخال للمخزون">${u}</span>` : ''; } const n = NBC[{ case: 'pochette', tp: 'topup' }[k] || k] || 0; return n ? `<span class="scn" aria-label="${n} ناقص">${n}</span>` : ''; };
 const secGo = k => ['tp', 'req', 'usd', 'dbt'].includes(k) ? `go('${k}')` : `go('sec',{k:'${k}'})`;
 /* ---------- البحث الموحّد + بطاقة كاشف الأثمنة الفوري (بدون تكرار) ---------- */
 let SC = '', SQ_T = 0;   // نطاق البحث الحالي + مؤقت تهدئة الكتابة

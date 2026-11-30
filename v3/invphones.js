@@ -13,12 +13,12 @@ const phGK = i => i.cond == 'مستعمل' ? phKey(i) + '|' + i.id : phKey(i);  
 /* المستعمل: العدد 0 = مباع (يخرج من القوائم والجرد والباركود)، وأي عدد > 0 يلغي علامة البيع */
 const phSoldFix = i => { if (i && i.sec == 'phones' && i.cond == 'مستعمل') { if ((+i.cnt || 0) <= 0) i.sold = i.sold || Date.now(); else delete i.sold; } };
 /* تنبيه IMEI مكرر (خيار المدير im): يبحث في المخزون والصيانة وسجل شراء المستعمل ولا يمنع الحفظ */
-function phImeiDup(imei, selfId) {
+function phImeiDup(imei, selfId, ignoreUsed) {
   const T = String(imei || '').split(/[\s·,،]+/).map(nz).filter(t => t.length >= 6);
   for (const n of T) {
     if (S.items.some(i => i.id != selfId && i.imei && nz(i.imei).includes(n))) return 'المخزون';
     if (S.rp.some(r => r.imei && nz(r.imei).includes(n))) return 'الصيانة';
-    if (S.used.some(u => u.imei && nz(u.imei).includes(n))) return 'سجل شراء المستعمل';
+    if (S.used.some(u => u.id != ignoreUsed && u.imei && nz(u.imei).includes(n))) return 'سجل شراء المستعمل';
   }
   return '';
 }
@@ -345,8 +345,8 @@ function phSave(more) {
 function phDone(v, r) {
   if (!v) return;
   if (v.add === undefined && v.imei && phx('im') && !v._ok) {
-    const dupIm = phImeiDup(v.imei, r && r.id);
-    if (dupIm) { sure('رقم IMEI هذا موجود مسبقاً في ' + dupIm + '. هل تتابع الحفظ؟', 'متابعة', false).then(y => { if (y) phDone({ ...v, _ok: 1 }, r); else setTimeout(() => { sheetOpen(x => phDone(x, r)); phForm({ ...(r || {}), ...v }); }, 220); }); return; }
+    const dupIm = phImeiDup(v.imei, r && r.id, v.usSrc);
+    if (dupIm) { sure('رقم IMEI هذا موجود مسبقاً في ' + dupIm + '. هل تتابع الحفظ؟', 'متابعة', false).then(y => { if (y) phDone({ ...v, _ok: 1 }, r); else setTimeout(() => { sheetOpen(x => phDone(v.usSrc ? { ...x, usSrc: v.usSrc } : x, r)); phForm({ ...(r || {}), ...v }); }, 220); }); return; }
   }
   delete v._ok; const more = v._more; delete v._more;
   if (v.add !== undefined) { commit('أُضيفت الكمية', () => { r.cnt += v.add; phStpFix(r); touch(r, 1); }); reqChk(phReqT(r), 1); return; }

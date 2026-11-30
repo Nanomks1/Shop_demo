@@ -63,7 +63,7 @@ const SRCH = [];                                // مصادر البحث: {k, l,
 const ST = { ver: 0, dirty: 0 };                // ver: يتغير مع كل حفظ (ذاكرة البحث) · dirty: يحتاج مزامنة
 /* ---------- الثوابت ---------- */
 const TG = { brand: 'الماركات', color: 'الألوان', cap: 'السعات', ram: 'RAM', kind: 'نوع الإكسسوار', conn: 'الموصل', tier: 'الفئات السعرية', glass: 'أنواع الزجاج', pw: 'القدرة (واط)', fault: 'أعطال الصيانة', rpchk: 'حالة الاستلام والأمانات' };
-const PL = { del: 'الحذف', price: 'تعديل الأسعار', tags: 'إدارة الوسوم', fields: 'إدارة الحقول', trash: 'الاسترجاع من المحذوفات', stat: 'عرض الإحصائيات', rpDone: 'تعديل الصيانة المسلّمة (الأرشيف)', debt: 'إدارة الديون (دفعة وتعديل وتسجيل)', debtAdd: 'تسجيل دين جديد فقط (دون دفع أو تعديل)' };
+const PL = { del: 'الحذف', price: 'تعديل الأسعار', tags: 'إدارة الوسوم', fields: 'إدارة الحقول', trash: 'الاسترجاع من المحذوفات', stat: 'عرض الإحصائيات', rpDone: 'تعديل الصيانة المسلّمة (الأرشيف)', debt: 'إدارة الديون (دفعة وتعديل وتسجيل)', debtAdd: 'تسجيل دين جديد فقط (دون دفع أو تعديل)', usd: 'عرض بيانات البائعين في شراء المستعمل (CIN والهاتف والسعر والصور) وتصدير السجل' };
 const DT = { g: '#16a34a', y: '#d97706', r: '#dc2626' }, TX = { g: 'متوفر', y: 'قارب على النفاد', r: 'نفد' };
 const DL0 = { low: 1, gmin: 10, cl: 3, stale: 7, alk: 5 };
 const LM = [
@@ -461,7 +461,8 @@ function restore(id, fromUndo) {
   S.trash = S.trash.filter(x => x != t);
   if (t.coll == 'used' && t.obj && t.obj.repOf) {
     const it = S.items.find(x => x.id == t.obj.repOf);
-    if (it && it.cnt > 0) it.cnt = Math.max(0, it.cnt - 1);
+    if (it && it.cnt > 0) { it.cnt = Math.max(0, it.cnt - 1); if (typeof phSoldFix == 'function') phSoldFix(it); }
+    else if (it) toast('أُعيد السجل لكن الهاتف المباع لم يعد في المخزون: راجع عدده');
   }
   if (t.coll == 'gg' && t.obj && t.obj._it) { const its = t.obj._it; delete t.obj._it; its.forEach(x => { if (!S.items.some(y => y.id == x.id)) S.items.push(x); }); }   // مجموعة الأنتي كاس تعود مع مخزونها
   if (t.coll == 'debt' && t.obj && t.obj.rp) {   // لا يُربط دينان بتذكرة صيانة واحدة
