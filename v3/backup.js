@@ -71,8 +71,8 @@ function restSnap(key) {
   if (!isAdmin()) return toast('للمدير فقط');
   AUTOBK.get(key).then(rec => {
     if (!rec || !rec.data) return toast('لا توجد هذه النسخة');
-    sure('استعادة نسخة ' + fd(rec.at) + ' (' + bkSize(rec.data) + ' سجلاً)؟ يُحفظ وضعك الحالي أولاً كنسخة «قبل استعادة».', 'استعادة').then(y => {
-      if (y) snapPre().then(() => { LOAD_BAD = 0; S = { ...load(), ...rec.data }; save(); location.reload(); });
+    sure('استعادة نسخة ' + fd(rec.at) + ' (' + bkSize(rec.data) + ' سجلاً)؟ يُحفظ وضعك الحالي أولاً كنسخة «قبل استعادة».' + (typeof syCfg == 'function' && syCfg().on ? BK_SYW : ''), 'استعادة').then(y => {
+      if (y) snapPre().then(() => { LOAD_BAD = 0; bkApplyS(rec.data); location.reload(); });
     });
   }).catch(() => toast('تعذر قراءة النسخة'));
 }
@@ -98,6 +98,9 @@ function BKP() {
     } catch (e) { toast('تعذر إنشاء النسخة'); }
   });
 }
+/* تطبيق نسخة: نُبقي سجل النشاط وقائمة الأجهزة الحاليين ونسجّل الاستعادة */
+function bkApplyS(d) { const lg = (S.log || []).slice(), dv = (S.dev || []).slice(); S = { ...load(), ...d }; S.log = lg; S.dev = dv; logAct('استعادة نسخة احتياطية', ''); save(); }
+const BK_SYW = ' ⚠ المزامنة مفعّلة: ستنتشر هذه الاستعادة إلى كل أجهزة المحل، وما أُضيف بعد تاريخ النسخة قد يُحذف منها.';
 function RST(f) {
   if (!f) return;
   if (!isAdmin()) return toast('الاستعادة للمدير فقط');
@@ -111,9 +114,10 @@ function RST(f) {
       if (fa && la && fa < la - 36e5) w += ' ⚠ هذه النسخة أقدم من بيانات الجهاز (نسخة ' + fd(fa) + ' · آخر تعديل هنا ' + fd(la) + ') وسيضيع كل ما أُضيف بعدها.';
       if (d._n != null && d._n < nc) w += ' ⚠ النسخة فيها ' + d._n + ' سجلاً والجهاز فيه ' + nc + '.';
     } catch (e) { }
+    if (typeof syCfg == 'function' && syCfg().on) w += BK_SYW;
     if (!(await sure('استبدال كل البيانات الحالية بالنسخة؟' + w + ' تُحفظ بياناتك الحالية أولاً كنسخة «قبل استعادة».', 'استعادة'))) return;
     const pre = snapPre();
-    if (!d._encCust) { await pre; S = { ...load(), ...d }; save(); location.reload(); return; }
+    if (!d._encCust) { await pre; bkApplyS(d); location.reload(); return; }
     const v = await ask('فك تشفير بيانات الزبائن', [{ k: 'p', l: 'أدخل رمز المدير الذي حُفظت به النسخة', t: 'password' }], 'فك التشفير والاستعادة');
     if (!v || !v.p) return;
     try {
@@ -126,7 +130,7 @@ function RST(f) {
       d.trash = [...(d.trash || []), ...(cust.trash || [])];
       d.pin = d.pin || S.pin;
       if (S.cfg && S.cfg.lk) d.cfg = { ...(d.cfg || {}), lk: S.cfg.lk };
-      await pre; S = { ...load(), ...d }; save(); location.reload();
+      await pre; bkApplyS(d); location.reload();
     } catch (e) { toast('الرمز خاطئ، تعذر فك تشفير بيانات الزبائن'); }
   };
   r.readAsText(f);

@@ -7,7 +7,7 @@ VW.st_users = () => {
   const a = isAdmin();
   return {
     t: 'المستخدمون',
-    h: S.users.map((u, i) => `<div class="card row2"><div class="f1"><b>${esc(u.name)}</b><div class="m">${u.admin ? 'مدير' : 'موظف' + (u.pin ? '' : ' · بلا رمز')}${u.nr ? ' · بلا تنبيهات' : ''}${u.lkmax ? ' · قفل ≤ ' + lkTxt(u.lkmax) : ''}</div></div>${a ? `<button class="btn s sm" onclick="uEd(${i})">تعديل</button>` : ''}</div>`).join('')
+    h: S.users.map((u, i) => `<div class="card row2"><div class="f1"><b>${esc(u.name)}</b><div class="m">${u.admin ? 'مدير' : 'موظف' + (u.pin ? '' : ' · بلا رمز')}${u.nr ? ' · بلا تنبيهات' : ''}${u.lkmax ? ' · قفل ≤ ' + lkTxt(u.lkmax) : ''}</div></div>${a ? `<button class="btn s sm" onclick="uEd(${i})">تعديل</button><button class="btn s sm" onclick="go('st_uacc',{i:${i}})">صلاحيات</button>` : ''}</div>`).join('')
       + (a ? '<button class="btn" onclick="uAdd()">+ مستخدم</button><button class="btn s" onclick="pinCh()">تغيير رمز المدير</button><h3>الصلاحيات</h3>'
         + Object.keys(PL).map(k => `<div class="card row2"><b>${PL[k]}</b><button class="btn s sm" onclick="pTog('${k}')">${S.perm[k] == 'e' ? 'الجميع' : 'المدير فقط'}</button></div>`).join('')
         : '<p class="m">التعديل للمدير فقط.</p>')
@@ -22,7 +22,7 @@ const uAdd = needAdm(function () {
     if (S.users.some(u => nz(u.name) == nz(nm))) return toast('يوجد مستخدم بهذا الاسم مسبقاً');
     const isA = v.r == 'مدير';
     if (!isA && !(v.p && v.p.length >= 4)) return toast('رمز الموظف إجباري (4 أرقام على الأقل)');
-    upd(() => { const u = { name: nm, admin: isA }; if (!isA) u.pin = hs(v.p); S.users.push(u); });
+    upd(() => { const u = { name: nm, admin: isA }; if (!isA) u.pin = hs(v.p); S.users.push(u); logAct('إضافة مستخدم', nm + (isA ? ' (مدير)' : '')); });
   });
 });
 const uEd = needAdm(function (i) {
@@ -45,6 +45,7 @@ const uEd = needAdm(function (i) {
     if (v.x != 'نعم' && v.r == 'موظف' && !u.pin && !v.p) return toast('رمز الموظف إجباري: اكتب رمزاً جديداً للموظف');
     upd(() => {
       const wasMe = u.name == S.me;
+      logAct(v.x == 'نعم' ? 'حذف مستخدم' : 'تعديل مستخدم', u.name + (v.x != 'نعم' && v.p ? ' (رمز جديد)' : ''));
       if (v.x == 'نعم') {
         S.users.splice(i, 1);
         if (wasMe) S.me = (S.users.find(x => x.admin) || S.users[0] || {}).name || '';
@@ -63,8 +64,8 @@ const uEd = needAdm(function (i) {
     });
   });
 });
-const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد', t: 'password' }]).then(v => { if (v && v.p) upd(() => S.pin = hs(v.p)); }); });
-function pTog(k) { if (isAdmin()) upd(() => S.perm[k] = S.perm[k] == 'e' ? 'a' : 'e'); }
+const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد', t: 'password' }]).then(v => { if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
+function pTog(k) { if (isAdmin()) upd(() => { logAct('صلاحية عامة', PL[k] + ' ← ' + (S.perm[k] == 'e' ? 'المدير فقط' : 'الجميع')); S.perm[k] = S.perm[k] == 'e' ? 'a' : 'e'; }); }
 function who() {
   ask('من أنت؟', [{ k: 'u', l: 'المستخدم', t: 'sel', o: S.users.map(u => u.name), v: S.me }], 'اختيار').then(v => {
     if (!v) return;

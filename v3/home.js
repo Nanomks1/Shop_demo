@@ -19,7 +19,7 @@ const scn = k => { if (k == 'usd') { const u = typeof usPendN == 'function' ? us
 const secGo = k => ['tp', 'req', 'usd', 'dbt'].includes(k) ? `go('${k}')` : `go('sec',{k:'${k}'})`;
 /* ---------- البحث الموحّد + بطاقة كاشف الأثمنة الفوري (بدون تكرار) ---------- */
 let SC = '', SQ_T = 0;   // نطاق البحث الحالي + مؤقت تهدئة الكتابة
-const scopeChips = () => [['', 'الكل'], ...SRCH.map(p => [p.k, p.l])].map(([k, l]) => `<button class="tag ${SC == k ? 'on' : ''}" onclick="scSet('${k}')">${l}</button>`).join('');
+const scopeChips = () => [['', 'الكل'], ...srchVis().map(p => [p.k, p.l])].map(([k, l]) => `<button class="tag ${SC == k ? 'on' : ''}" onclick="scSet('${k}')">${l}</button>`).join('');
 /* مصادر بحث إضافية: الصيانة، طلبات الزبائن، دليل أسعار الإصلاح */
 SRCH.push(
   { k: 'rp', l: 'صيانة', run: (n, Q) => S.rp.filter(r => nzHit(nzOf(r, rpText), Q, n)).sort((x, y) => (y.t0 || 0) - (x.t0 || 0)).slice(0, 20).map(rc) },
@@ -34,7 +34,7 @@ function srch(q) {
     const topCard = window.priceLookupHtml(q);
     if (topCard) o.push(topCard);
   }
-  SRCH.forEach(p => {
+  srchVis().forEach(p => {
     if (SC ? SC != p.k : p.k == 'prc') return;
     const r = p.run(n, q);
     if (r.length) o.push((SC ? '' : `<h3>${p.l} <span class="m">(${r.length})</span></h3>`) + r.join(''));
@@ -84,21 +84,22 @@ VW.home = () => {
   const old = isAdmin() && (S.items.length || S.rp.length) && Date.now() - (S.cfg.lb || 0) > 7 * 864e5;
   let hid = 0; try { hid = Date.now() - (+localStorage.getItem('bkHide') || 0) < 864e5; } catch (e) { }
   const bk = old && !hid ? `<div class="bkb">${I('alert')}<span>لم تُحفظ نسخة خارجية منذ أسبوع</span><button class="btn sm" onclick="BKP()">حفظ</button><button class="bkx" onclick="bkHide()" aria-label="إغلاق">✕</button></div>` : '';
+  const sh = isAdmin() && typeof syHealth == 'function' ? syHealth() : {};
+  const sb = sh.bad ? `<div class="bkb" style="cursor:pointer" onclick="go('st_diag')">${I('alert')}<span>${sh.err ? 'المزامنة متوقفة: ' + esc(SYS.msg || 'خطأ') : 'لم تنجح المزامنة منذ ' + syAgo(sh.ago)}</span><button class="btn sm" onclick="event.stopPropagation();go('st_diag')">التفاصيل</button></div>` : '';
   const call = L => L.map(f => f()).join('');
   const T = HOME.tools.map(f => f()), A = HOME.after.map(f => f());
   const scan = T.filter(h => h.includes('bcHome()')).join('');
   const more = T.filter(h => !h.includes('bcHome()')).join('') + A.join('');
   return {
     t: shopName(),
-    h: bk + call(HOME.top)
+    h: ctlMsg() + sb + bk + (homeLite() ? '' : call(HOME.top))
       + `<div class="sec-panel" style="margin-top:4px"><div class="q-wrap"><input id="q_inp" placeholder="ابحث: هاتف، زجاج، بوشيط، تذكرة، زبون…" value="${esc(Q)}" oninput="sq(this.value)"><button id="q_clr" type="button" class="q-clr" ${Q ? '' : 'hidden'} onclick="qClear()" aria-label="مسح البحث">✕</button></div>`
       + `<div id="sc" class="sec-tags nowrap">${scopeChips()}</div></div><div id="res"></div>`
-      + '<div id="hm">' + homeQuickBar() + scan
-      + '<h3 class="zl">الأقسام</h3>'
-      + (S.cfg.hl == 'grid'
-        ? `<div class="grid">${SECS.map(([k, n, i]) => `<button class="card sc cs2" onclick="${secGo(k)}">${ic(i)}<span class="ct"><b>${n}</b></span>${scn(k)}</button>`).join('')}</div>`
-        : `<div class="hl">${SECS.map(([k, n, i]) => `<button class="hr" onclick="${secGo(k)}">${ic(i)}<span class="ct"><b>${n}</b></span>${scn(k)}</button>`).join('')}</div>`)
-      + more + '</div>',
+      + '<div id="hm">' + (homeLite() ? todayLine() : homeQuickBar() + scan + '<h3 class="zl">الأقسام</h3>')
+      + (homeLite() ? '' : S.cfg.hl == 'grid'
+        ? `<div class="grid">${secsVis().map(([k, n, i]) => `<button class="card sc cs2" onclick="${secGo(k)}">${ic(i)}<span class="ct"><b>${n}</b></span>${scn(k)}</button>`).join('')}</div>`
+        : `<div class="hl">${secsVis().map(([k, n, i]) => `<button class="hr" onclick="${secGo(k)}">${ic(i)}<span class="ct"><b>${n}</b></span>${scn(k)}</button>`).join('')}</div>`)
+      + (homeLite() ? '' : more) + '</div>',
     a: () => sq(Q, 1)
   };
 };
@@ -114,6 +115,8 @@ const ST_TOOLS = [
   ['دليل الأسعار', "go('gd')", 'bookmark', 'أسعار إصلاح الهواتف', '']
 ];
 const MORE_MAP = { data: 'adm', usr: 'adm', look: 'dev', rep: 'work', shop: 'sec' };
+const moreOk = x => (!x.ao || isAdmin()) && (!x.cn || can(x.cn));
+const AOFN = ['st_users', 'st_sync', 'st_diag', 'st_shop', 'st_rnd', 'st_dbt', 'st_req', 'st_dict', 'st_wa', 'st_rep', 'st_bk', 'st_snap', 'st_log', 'st_dev'];   // صفحات للمدير فقط (تُخفى من المزيد والبحث عن الموظف)
 const moreGrp = x => MG.some(m => m[0] == x.g) ? x.g : (MORE_MAP[x.g] || 'work');
 const moreDesc = x => x.d || (x.fn && x.fn.includes('st_sync') ? 'ربط هاتفين أو أكثر ليتطابقوا في البيانات' : '');
 const STX = [
@@ -146,9 +149,9 @@ const STX = [
 ];
 const stItems = () => {
   const o = [];
-  MG.forEach(([k, t]) => MORE.filter(x => moreGrp(x) == k && (!x.ao || isAdmin())).forEach(x => o.push({ l: x.l, fn: x.fn, p: t, kw: moreDesc(x) })));
+  MG.forEach(([k, t]) => MORE.filter(x => moreGrp(x) == k && moreOk(x)).forEach(x => o.push({ l: x.l, fn: x.fn, p: t, kw: moreDesc(x) })));
   Object.values(CATS).forEach(c => c[1].forEach(([l, fn]) => o.push({ l, fn, p: c[0], kw: '' })));
-  STX.forEach(([l, fn, p, kw]) => o.push({ l, fn, p, kw }));
+  STX.filter(x => isAdmin() || !AOFN.some(a => x[1].includes(a))).forEach(([l, fn, p, kw]) => o.push({ l, fn, p, kw }));
   return o;
 };
 function stQ(q) {
@@ -165,13 +168,13 @@ VW.st = () => {
     h: `<input placeholder="ابحث في الإعدادات: قاموس، واتساب، عطلة، ضمان، حد..." oninput="stQ(this.value)"><div id="str"></div><div id="stg">`
       + (tools.length ? `<div class="st-tools">${tools.map(([l, fn, icon, sub]) => `<button class="card st-tbtn" onclick="${fn}"><div class="st-ic">${ic(icon)}</div><div class="f1"><b>${l}</b><div class="m">${sub}</div></div></button>`).join('')}</div>` : '')
       + '<h3 class="zl">الإعدادات</h3>'
-      + MG.map(([k, t, d, icon]) => `<button class="card st-card" onclick="go('st_grp',{g:'${k}'})"><div class="st-ic">${ic(icon)}</div><div class="st-txt"><b>${t}</b><div class="m">${d}</div></div><span class="st-arr">${ic('back')}</span></button>`).join('')
+      + MG.filter(([k]) => MORE.some(x => moreGrp(x) == k && moreOk(x))).map(([k, t, d, icon]) => `<button class="card st-card" onclick="go('st_grp',{g:'${k}'})"><div class="st-ic">${ic(icon)}</div><div class="st-txt"><b>${t}</b><div class="m">${d}</div></div><span class="st-arr">${ic('back')}</span></button>`).join('')
       + '</div>'
   };
 };
 VW.st_grp = () => {
   const g = V.g || 'sec', info = MG.find(x => x[0] == g) || MG[0];
-  const L = MORE.filter(x => moreGrp(x) == g && (!x.ao || isAdmin())).sort((a, b) => (a.o || 50) - (b.o || 50));
+  const L = MORE.filter(x => moreGrp(x) == g && moreOk(x)).sort((a, b) => (a.o || 50) - (b.o || 50));
   const R = x => {
     const sub = x.n ? x.n() : '', d = moreDesc(x);
     return `<button class="card st-card" onclick="${x.fn}"><div class="st-txt"><b>${esc(x.l)}</b>${d ? `<div class="m">${esc(d)}</div>` : ''}</div>${sub ? `<span class="m st-val">${esc(sub)}</span>` : ''}<span class="st-arr">${ic('back')}</span></button>`;
@@ -189,10 +192,10 @@ MORE.push(
     return ({ ibm: 'IBM Plex', rubik: 'Rubik', baloo: 'Baloo 2', sys: 'النظام' }[c.fn] || 'IBM Plex') + ' · ' + fs + 'px · ' + c.ds + '%';
   } },
   { g: 'dev', o: 20, l: 'القفل التلقائي', d: 'يقفل التطبيق بعد مدة بلا استعمال أو عند الخروج منه (لهذا الجهاز)', fn: 'lkEd()', n: () => lkTxt(lkSecs()) },
-  { g: 'adm', o: 5, l: 'المستخدمون والصلاحيات', d: 'إضافة موظفين وتعديل أسمائهم وتحديد صلاحياتهم', fn: "go('st_users')" },
-  { g: 'adm', o: 6, l: 'شاشة الدخول', d: 'موحّدة: أسماء الجميع ولوحة الرمز في شاشة واحدة، أو القديمة (موظف ثم مدير)', fn: 'lgUTog()', n: () => lgU() ? 'موحّدة' : 'القديمة' },
+  { g: 'adm', o: 5, l: 'المستخدمون والصلاحيات', d: 'إضافة موظفين وتعديل أسمائهم وتحديد صلاحياتهم', fn: "go('st_users')", ao: 1 },
+  { g: 'adm', o: 6, l: 'شاشة الدخول', d: 'موحّدة: أسماء الجميع ولوحة الرمز في شاشة واحدة، أو القديمة (موظف ثم مدير)', fn: 'lgUTog()', ao: 1, n: () => lgU() ? 'موحّدة' : 'القديمة' },
   { g: 'adm', o: 20, l: 'النسخ الاحتياطي والاستعادة', d: 'حفظ نسخة مشفرة من البيانات أو استعادتها', fn: "go('st_bk')", ao: 1 },
-  { g: 'adm', o: 30, l: 'سلة المحذوفات', d: 'استرجاع ما حُذف خلال آخر 30 يوماً', fn: "go('st_trash')", n: () => S.trash.length || '' },
+  { g: 'adm', o: 30, l: 'سلة المحذوفات', d: 'استرجاع ما حُذف خلال آخر 30 يوماً', fn: "go('st_trash')", cn: 'trash', n: () => S.trash.length || '' },
   { g: 'work', o: 90, adv: 1, l: 'كل الوسوم (قائمة كاملة)', d: 'كل القوائم (ماركات، ألوان، سعات، أمانات...) في مكان واحد', fn: "go('st_tags')" }
 );
 /* ---------- المظهر: 4 ثيمات متقنة، 3 خطوط عربية، تدريج ناعم للخط (0.5px) والعرض (2.5%) مع معاينة حية ---------- */
@@ -360,5 +363,5 @@ VW.st_trash = () => ({
   t: 'المحذوفات (30 يوماً)',
   h: !can('trash')
     ? '<p class="m">الاسترجاع من سلة المحذوفات للمدير فقط (يمكن فتحها للجميع من الصلاحيات).</p>'
-    : (S.trash.map(t => `<div class="card row2"><div class="f1"><b>${esc(t.label)}</b><div class="m"><bdi>${fd(t.t)}</bdi></div></div><button class="btn s sm" onclick="restore('${t.id}')">استرجاع</button></div>`).join('') || emptyBox('سلة المحذوفات فارغة'))
+    : (S.trash.map(t => `<div class="card row2"><div class="f1"><b>${esc(t.label)}</b><div class="m"><bdi>${fd(t.t)}</bdi>${t.by ? ' · ' + esc(t.by) : ''}</div></div><button class="btn s sm" onclick="restore('${t.id}')">استرجاع</button></div>`).join('') || emptyBox('سلة المحذوفات فارغة'))
 });

@@ -294,6 +294,8 @@ VW.st_diag = () => {
   const n = (localStorage.getItem('shop3') || '').length, p = Math.round(n / 5e4);
   const er = JSON.parse(localStorage.getItem('shopErr') || '[]');
   const sy = typeof syCfg == 'function' && syCfg().on ? (SYM[SYS.st] || SYS.st) : 'متوقفة';
+  const sh = typeof syHealth == 'function' ? syHealth() : {};
+  const syx = sh.on ? `<div class="row2" style="margin-top:6px"><b>آخر مزامنة ناجحة</b><span class="m"><bdi>${sh.ok ? fd(sh.ok) : '—'}</bdi></span></div>` + (SYS.st == 'err' && SYS.msg ? `<div class="m" style="margin-top:6px;color:#dc2626">${esc(SYS.msg)}</div>` : '') : '';
   const cnts = [
     ['الهواتف', ph().length], ['مجموعات الزجاج', (S.gg || []).length],
     ['البوشيط', S.items.filter(i => i.sec == 'case').length], ['الإكسسوارات', S.items.filter(i => i.sec == 'acc').length],
@@ -302,7 +304,7 @@ VW.st_diag = () => {
   ];
   return {
     t: 'حالة النظام والتشخيص',
-    h: `<div class="card"><div class="row2"><b>الإصدار الحالي</b><span class="tk-b">${esc(asAppVer())}</span></div><div class="row2" style="margin-top:6px"><b>المزامنة</b><span class="m">${esc(sy)}</span></div></div>`
+    h: `<div class="card"><div class="row2"><b>الإصدار الحالي</b><span class="tk-b">${esc(asAppVer())}</span></div><div class="row2" style="margin-top:6px"><b>المزامنة</b><span class="m">${esc(sy)}</span></div>${syx}<div class="row2" style="margin-top:6px"><b>آخر نسخة خارجية</b><span class="m"><bdi>${S.cfg.lb ? fd(S.cfg.lb) : 'لم تُحفظ بعد'}</bdi></span></div></div>`
       + `<h3>المساحة والصور</h3><div class="card"><div class="row2"><b>الذاكرة المحلية: ${p}%</b><span class="m">${(n / 1e6).toFixed(2)} من 5 مليون حرف</span></div><div class="meter"><div style="width:${Math.min(100, p)}%;background:${p > 70 ? '#dc2626' : 'var(--p)'}"></div></div><div class="m" style="margin-top:8px">صور الصيانة والمستعمل في خزنة IndexedDB: <b>${Object.keys(IMG).length}</b> (لا تستهلك من حد الـ 5 ميجابايت).</div></div>`
       + `<h3>ملخص السجلات</h3><div class="jl-sum-grid">${cnts.map(([l, c]) => `<div class="jl-sum-pill"><b>${c}</b><small>${l}</small></div>`).join('')}</div>`
       + `<h3>سجل آخر الأخطاء (${er.length})</h3><div class="card">${er.length ? er.map(x => `<div class="m" style="margin:4px 0">• ${esc(x)}</div>`).join('') : '<div class="m">لا توجد أخطاء مسجلة — التطبيق يعمل بسلاسة ✓</div>'}</div>`
@@ -311,11 +313,11 @@ VW.st_diag = () => {
 };
 /* ---------- التسجيل في قائمة المزيد ---------- */
 MORE.push(
-  { g: 'work', o: 10, l: 'هوية المحل وأيام العطلة', d: 'اسم المحل وتوقيعه، وأيام العطلة الموحّدة للتقرير والتعبئة', fn: "go('st_shop')", n: () => shopName() },
-  { g: 'work', o: 30, l: 'الجرد والجولة اليومية', d: 'مدة التنبيه، الأقسام المشمولة، وسلوك التأكيد والترتيب', fn: "go('st_rnd')", n: () => lim('stale') + ' يوم' },
-  { g: 'work', o: 35, l: 'الديون', d: 'حد التأخر وتاريخ الوعد بالسداد', fn: "go('st_dbt')", n: () => lim('dbo') + ' يوم' },
-  { g: 'work', o: 36, l: 'طلبات الزبائن', d: 'مدة ظهورها في التقرير، التنبيهات، ودمج المتكرر', fn: "go('st_req')", n: () => (S.req || []).filter(rqLive).length + ' بانتظار الإبلاغ' },
-  { g: 'work', o: 40, l: 'قاموس البحث والمترادفات', d: 'إضافة وتعديل كلمات الدارجة والعربية والفرنسية لفهم البحث', fn: "go('st_dict')", n: () => (S.cfg.al && Object.keys(S.cfg.al).length) ? '+' + Object.keys(S.cfg.al).length : '' },
-  { g: 'work', o: 50, l: 'قوالب رسائل الواتساب', d: 'تخصيص رسائل الجاهزية وتذكير الدين وتوفر طلب الزبون', fn: "go('st_wa')" },
-  { g: 'adm', o: 50, l: 'حالة النظام والتشخيص', d: 'المساحة، خزنة الصور، الإصدار، وسجل الأخطاء', fn: "go('st_diag')", n: () => asAppVer() }
+  { g: 'work', o: 10, ao: 1, l: 'هوية المحل وأيام العطلة', d: 'اسم المحل وتوقيعه، وأيام العطلة الموحّدة للتقرير والتعبئة', fn: "go('st_shop')", n: () => shopName() },
+  { g: 'work', o: 30, ao: 1, l: 'الجرد والجولة اليومية', d: 'مدة التنبيه، الأقسام المشمولة، وسلوك التأكيد والترتيب', fn: "go('st_rnd')", n: () => lim('stale') + ' يوم' },
+  { g: 'work', o: 35, ao: 1, l: 'الديون', d: 'حد التأخر وتاريخ الوعد بالسداد', fn: "go('st_dbt')", n: () => lim('dbo') + ' يوم' },
+  { g: 'work', o: 36, ao: 1, l: 'طلبات الزبائن', d: 'مدة ظهورها في التقرير، التنبيهات، ودمج المتكرر', fn: "go('st_req')", n: () => (S.req || []).filter(rqLive).length + ' بانتظار الإبلاغ' },
+  { g: 'work', o: 40, ao: 1, l: 'قاموس البحث والمترادفات', d: 'إضافة وتعديل كلمات الدارجة والعربية والفرنسية لفهم البحث', fn: "go('st_dict')", n: () => (S.cfg.al && Object.keys(S.cfg.al).length) ? '+' + Object.keys(S.cfg.al).length : '' },
+  { g: 'work', o: 50, ao: 1, l: 'قوالب رسائل الواتساب', d: 'تخصيص رسائل الجاهزية وتذكير الدين وتوفر طلب الزبون', fn: "go('st_wa')" },
+  { g: 'adm', o: 50, ao: 1, l: 'حالة النظام والتشخيص', d: 'المساحة، خزنة الصور، الإصدار، وسجل الأخطاء', fn: "go('st_diag')", n: () => (typeof syHealth == 'function' && syHealth().bad ? '⚠ ' : '') + asAppVer() }
 );

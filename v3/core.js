@@ -116,7 +116,7 @@ const DEF = {
     fault: ['تغيير شاشة', 'كونكتور الشحن', 'بطارية', 'مشكلة شبكة', 'سقط في الماء', 'صوت / مايك', 'سوفتوير', 'تغيير ظهر'],
     rpchk: ['شاشة مكسورة', 'مطفأ لا يشتغل', 'ترك شريحة SIM', 'ترك كارت ميموري', 'معه بوشيط', 'بدون غطاء', 'البصمة لا تعمل', 'بدون SIM']
   },
-  items: [], rp: [], trash: [], req: [], gg: [], guide: [], ag: [], used: [], debt: [], tp: [], fields: []
+  items: [], rp: [], trash: [], req: [], gg: [], guide: [], ag: [], used: [], debt: [], tp: [], fields: [], log: [], dev: []
 };
 let LOAD_BAD = 0;   // 1 = ملف بيانات هذا الجهاز تالف عند الإقلاع (يوقف المزامنة ويعرض استعادة نسخة تلقائية)
 function load(chk) {
@@ -199,6 +199,7 @@ function imgInit() {
 function save() {
   try {
     HK.save.forEach(f => { try { f(); } catch (e) { } });
+    try { const n0 = Date.now(); (S.trash || []).forEach(t => { if (t && !t.by && S.me && n0 - t.t < 6e4) t.by = S.me; }); } catch (e) { }   // من حذف (للسجلات الجديدة فقط)
     const j = JSON.stringify(S, imgReplacer);
     localStorage.setItem('shop3', j);
     ST.dirty = 1; ST.ver++;
@@ -245,7 +246,7 @@ if(st===hsL(p)){const n=hs(p);let ch=0;if(S.pin===st){S.pin=n;ch=1}if(S.cfg&&S.c
 const admOk = () => { try { return sessionStorage.getItem('admOk') == '1'; } catch (e) { return false; } };
 const admSet = v => { try { v ? sessionStorage.setItem('admOk', '1') : sessionStorage.removeItem('admOk'); } catch (e) { } };
 const isAdmin = () => !!(S.users.find(u => u.name == S.me) || {}).admin && (!S.pin || admOk());
-const can = k => S.perm[k] == 'e' || isAdmin();
+const can = k => { if (isAdmin()) return true; const o = ((S.users.find(u => u.name == S.me) || {}).pm || {})[k]; return o == 1 ? true : o === 0 ? false : S.perm[k] == 'e'; };   // صلاحية خاصة بالمستخدم (pm) تغلب الإعداد العام
 const needAdm = f => function (...a) {
   if (!isAdmin()) return toast('للمدير فقط');
   ask('تأكيد: رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'تأكيد').then(v => {
@@ -452,12 +453,13 @@ function del(coll, id, label) {
     if (!y) return;
     const i = S[coll].findIndex(x => x.id == id); if (i < 0) return;
     const o = S[coll].splice(i, 1)[0], t = { id: uid(), coll, obj: o, label, t: Date.now() };
-    S.trash.push(t); save(); render(); toast('تم الحذف', () => restore(t.id, 1));
+    S.trash.push(t); logAct('حذف', logLbl(coll, label)); save(); render(); toast('تم الحذف', () => restore(t.id, 1));
   });
 }
 function restore(id, fromUndo) {
   if (!fromUndo && !can('trash')) return toast('الاسترجاع من المحذوفات للمدير فقط');
   const t = S.trash.find(x => x.id == id); if (!t) return;
+  logAct(fromUndo ? 'تراجع عن حذف' : 'استرجاع', logLbl(t.coll, t.label));
   S.trash = S.trash.filter(x => x != t);
   if (t.coll == 'used' && t.obj && t.obj.repOf) {
     const it = S.items.find(x => x.id == t.obj.repOf);
@@ -530,7 +532,7 @@ function render() {
   $('srb').hidden = ['home', 'rp', 'gd', 'req', 'st', 'usd', 'dbt', 'jl'].includes(V.v) || String(r.t || '').length > 9;
   $('me').textContent = S.me;
   $('m').innerHTML = r.h;
-  const nvh = NV.map(([k, i, l]) => `<button class="${V.v.startsWith(k) ? 'on' : ''}" onclick="go('${k}')">${ic(i)}<span>${l}</span></button>`).join('');
+  const nvh = (typeof navList == 'function' ? navList() : NV).map(([k, i, l]) => `<button class="${V.v.startsWith(k) ? 'on' : ''}" onclick="go('${k}')">${ic(i)}<span>${l}</span></button>`).join('');
   if ($('nv').dataset.h !== nvh) { $('nv').innerHTML = nvh; $('nv').dataset.h = nvh; }
   const de = document.documentElement;
   thApply(de);

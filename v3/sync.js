@@ -4,7 +4,8 @@
    ============================================================ */
 const SY_URL='https://jvubqqvwuonvgowqwvqa.supabase.co';
 const SY_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2dWJxcXZ3dW9udmdvd3F3dnFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NjU1MjksImV4cCI6MjEwODQ0MTUyOX0.wKnUu_HFa0eByC9ypH7kGyEeIJSUPH87hp56ZhROApw';
-const SY_ARR=['items','rp','req','gg','guide','fields','ag','used','debt','tp'],SY_ONE=['tags','perm','users','pin','cfg'],SY_ENC=['rp','req','used','debt'],SY_LOC=['fs','th','fab','cmp','bcQuick','hl','ics','lkp','sic'],syIsEnc=k=>SY_ENC.includes(k.split('/')[0])||k.startsWith('meta/img:')||k=='one/users'||k=='one/pin',SY_E0='1970-01-01T00:00:00+00:00';
+const SY_ARR=['items','rp','req','gg','guide','fields','ag','used','debt','tp','trash','log','dev'],SY_ONE=['tags','perm','users','pin','cfg','ops'],SY_ENC=['rp','req','used','debt','trash','log'],SY_OPS=['rin','rs','tkSeq','lb'],SY_LOC=['fs','th','fab','cmp','bcQuick','hl','ics','lkp','sic','hm'],syIsEnc=k=>SY_ENC.includes(k.split('/')[0])||k.startsWith('meta/img:')||k=='one/users'||k=='one/pin',SY_E0='1970-01-01T00:00:00+00:00';
+const syOps=()=>{const o={};SY_OPS.forEach(x=>{if(S.cfg&&S.cfg[x]!==undefined)o[x]=S.cfg[x]});return o},syCfgOnly=()=>{const v={...S.cfg};SY_LOC.concat(SY_OPS).forEach(x=>delete v[x]);return v};
 const SYM={off:'متوقفة',ok:'متصلة',busy:'جارٍ المزامنة…',offline:'لا يوجد إنترنت (سيُعاد المحاولة)',err:'خطأ'};
 let SYS={st:'off',msg:'',busy:false,key:null,last:null,t:0,rr:0,again:0},SYR='first';
 const syLS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
@@ -39,9 +40,9 @@ if(!r||!r.ok){const e=new Error('auth');e.code='auth';throw e}const j=await r.js
 async function syReq(path,opt={}){const at=await syTok(),r=await syF(SY_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SY_KEY,Authorization:'Bearer '+at,'Content-Type':'application/json',...(opt.headers||{})}});if(!r.ok){const e=new Error('http '+r.status);e.code=(r.status==401||r.status==403)?'auth':r.status;throw e}return r.status==204?null:r.json()}
 
 /* قراءة وكتابة السجلات المحلية (شاملة صور الصيانة وصور المستعمل والتعبئة) */
-function syCollect(){const m={};SY_ARR.forEach(c=>(S[c]||[]).forEach(r=>{if(r&&r.id!=null)m[c+'/'+r.id]=((c=='rp'||c=='used')&&r.img)?{...r,img:'idb:'+r.id}:r}));SY_ONE.forEach(k=>{let v=S[k];if(k=='cfg'){v={...S.cfg};SY_LOC.forEach(x=>delete v[x])}m['one/'+k]=v});['rp','used'].forEach(c=>(S[c]||[]).forEach(r=>{if(r&&r.id!=null&&IMG[r.id])m['meta/img:'+r.id]=syImgStub(r.id)}));return m}
+function syCollect(){const m={};SY_ARR.forEach(c=>(S[c]||[]).forEach(r=>{if(r&&r.id!=null)m[c+'/'+r.id]=((c=='rp'||c=='used')&&r.img)?{...r,img:'idb:'+r.id}:(c=='trash'&&r.obj&&(r.coll=='rp'||r.coll=='used')&&r.obj.img)?{...r,obj:{...r.obj,img:'idb:'+r.obj.id}}:r}));SY_ONE.forEach(k=>{let v=S[k];if(k=='cfg')v=syCfgOnly();else if(k=='ops')v=syOps();m['one/'+k]=v});['rp','used'].forEach(c=>(S[c]||[]).forEach(r=>{if(r&&r.id!=null&&IMG[r.id])m['meta/img:'+r.id]=syImgStub(r.id)}));(S.trash||[]).forEach(t=>{const o=t&&t.obj;if(o&&o.id!=null&&(t.coll=='rp'||t.coll=='used')&&IMG[o.id])m['meta/img:'+o.id]=syImgStub(o.id)});return m}
 const syImgStub=id=>({l:IMG[id].length,t:IMG[id].slice(-24)});
-function syApplyImg(r,k,val,st,cm){const pid=String(r.id).slice(4),rr=S.rp.find(x=>x.id==pid)||(S.used||[]).find(x=>x.id==pid);
+function syApplyImg(r,k,val,st,cm){const pid=String(r.id).slice(4),rr=S.rp.find(x=>x.id==pid)||(S.used||[]).find(x=>x.id==pid)||(S.trash||[]).map(t=>t&&t.obj).find(o=>o&&o.id==pid);
 if(val===null){if(IMG[pid]){delete IMG[pid];MEDIA.del(pid).catch(()=>{})}delete cm[k];st.base[k]={h:'',ts:r.ts,d:1};return 1}
 IMG[pid]=val;MEDIA.put(pid,val).catch(e=>errLog('حفظ صورة: '+(e&&e.message||e)));if(rr)rr.img='idb:'+pid;
 const sb=syImgStub(pid);cm[k]=sb;st.base[k]={h:syH(JSON.stringify(sb)),ts:r.ts};return 1}
@@ -61,7 +62,7 @@ function syMergeTags(rem, hadLocalChange, tagSnap) {
   return out;
 }
 
-function syPut(c,id,val,hadLocalChange,st){if(c=='one'){if(id=='cfg'){const l={};SY_LOC.forEach(x=>{if(S.cfg&&x in S.cfg)l[x]=S.cfg[x]});S.cfg={...val,...l}}else if(id=='tags'&&val){S.tags=syMergeTags(val,hadLocalChange,st&&st.tagSnap)}else if(val!==null)S[id]=val;return}
+function syPut(c,id,val,hadLocalChange,st){if(c=='one'){if(id=='cfg'){const l={};SY_LOC.concat(SY_OPS).forEach(x=>{if(S.cfg&&x in S.cfg)l[x]=S.cfg[x]});S.cfg={...val,...l}}else if(id=='ops'){if(val&&typeof val=='object')S.cfg={...(S.cfg||{}),...val}}else if(id=='tags'&&val){S.tags=syMergeTags(val,hadLocalChange,st&&st.tagSnap)}else if(val!==null)S[id]=val;return}
 const a=S[c]=S[c]||[],i=a.findIndex(x=>x.id==id);if(val===null){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]=val;else a.push(val)}
 
 /* منع تكرار أرقام تذاكر الصيانة القصيرة (Offline-Safe) وتحديث العداد بعد المزامنة */
@@ -105,7 +106,7 @@ if(!force&&hadLoc&&k!='one/tags')return 0;
 let val=null;if(!r.deleted){let js=r.data;if(r.enc)js=await syDec(js);val=JSON.parse(js);if(r.coll=='items'&&val&&val._resEnc){val.res=JSON.parse(await syDec(val._resEnc));delete val._resEnc}}
 if(r.coll=='meta')return syApplyImg(r,k,val,st,cm);
 syPut(r.coll,r.id,val,hadLoc&&!st.fresh,st);
-cm[k]=val===null?undefined:(k=='one/cfg'?(()=>{const v={...S.cfg};SY_LOC.forEach(x=>delete v[x]);return v})():k=='one/tags'?S.tags:val);if(val===null)delete cm[k];
+cm[k]=val===null?undefined:(k=='one/cfg'?syCfgOnly():k=='one/ops'?syOps():k=='one/tags'?S.tags:val);if(val===null)delete cm[k];
 const newH=val===null?'':syH(JSON.stringify(cm[k]));
 if(k=='one/tags'){st.tagSnap=JSON.parse(JSON.stringify(S.tags));if(val&&newH!==syH(JSON.stringify(val)))st.dt[k]=Date.now()}
 st.base[k]=val===null?{h:'',ts:r.ts,d:1}:{h:k=='one/tags'&&val?syH(JSON.stringify(val)):newH,ts:r.ts};return 1}
@@ -151,8 +152,10 @@ for(const r of b){st.base[r._k]=r._d?{h:'',ts:r.ts,d:1}:{h:r._h,ts:r.ts};if(r._k
 const cm=syCollect();for(const r of lost){const g=await syReq('records?coll=eq.'+encodeURIComponent(r.coll)+'&id=eq.'+encodeURIComponent(r.id));if(g[0])chg+=await syApply(g[0],st,cm,true)}
 chg+=await syPull(st,false);for(const k in st.base){if(k.startsWith('meta/img:')&&st.base[k].d&&n-st.base[k].ts>90*864e5)delete st.base[k]}syPut2(st);
 if(chg){syFixTickets();syCheckUser();if(typeof glDedup=='function')glDedup();if(typeof cleanOldRpMedia=='function')cleanOldRpMedia();save();window._syDirty=0;syRender()}
-SYS.okDel=0;SYS.last=Date.now();syStat('ok')}catch(e){syStat(e.code=='auth'?'err':((e instanceof TypeError||e.name=='AbortError')?'offline':'err'),e.code=='auth'?'انتهت الجلسة أو بيانات الدخول خاطئة (أعد إدخال كلمة السر)':e.code=='enc'?'رمز التشفير لا يطابق رمز المحل':(e instanceof TypeError||e.name=='AbortError')?'':'تعذّرت المزامنة ('+(e.code||e.message)+')')}
+SYS.okDel=0;SYS.last=Date.now();try{localStorage.setItem('shopSyncOk',String(SYS.last))}catch(e2){}syStat('ok');if(typeof devTouch=='function')devTouch()}catch(e){syStat(e.code=='auth'?'err':((e instanceof TypeError||e.name=='AbortError')?'offline':'err'),e.code=='auth'?'انتهت الجلسة أو بيانات الدخول خاطئة (أعد إدخال كلمة السر)':e.code=='enc'?'رمز التشفير لا يطابق رمز المحل':(e instanceof TypeError||e.name=='AbortError')?'':'تعذّرت المزامنة ('+(e.code||e.message)+')')}
 SYS.busy=false;if(SYS.again){SYS.again=0;syKick()}}
+const syAgo=ms=>{const h=Math.floor(ms/36e5);return h<1?'أقل من ساعة':h<48?h+' ساعة':Math.floor(h/24)+' يوماً'};
+function syHealth(){const c=syCfg();if(!c.on)return{on:0};let ok=0;try{ok=+localStorage.getItem('shopSyncOk')||0;if(!ok){ok=Date.now();localStorage.setItem('shopSyncOk',String(ok))}}catch(e){}const ago=ok?Date.now()-ok:0,late=!!ok&&ago>864e5,err=SYS.st=='err';return{on:1,ok,ago,late,err,bad:late||err}}
 function syKick(now){clearTimeout(SYS.t);SYS.t=setTimeout(syNow,now===true?0:1500)}
 function syOkBig(){if(!isAdmin())return toast('للمدير فقط');SYS.okDel=1;SYS.big=0;syKick(true)}
 function syRender(){const a=(document.activeElement||{}).tagName||'';if(SH||/INPUT|TEXTAREA|SELECT/.test(a)){SYS.rr=1;return}SYS.rr=0;render()}
@@ -187,7 +190,7 @@ try{
 }}
 function syOff(){if(!isAdmin())return toast('للمدير فقط');sure('إيقاف المزامنة على هذا الجهاز؟ تبقى البيانات المحلية كما هي.','إيقاف').then(y=>{if(y){const c=syCfg();c.on=0;localStorage.setItem('shopSyncCfg',JSON.stringify(c));syStat('off');render()}})}
 VW.st_sync=()=>{const c=syCfg();return{t:'المزامنة',h:c.on?`<div class="card"><b>${SYM[SYS.st]||''}</b><div class="m">${esc(SYS.msg)}${SYS.last?' · آخر مزامنة '+new Date(SYS.last).toLocaleTimeString('ar-MA'):''}</div></div>${SYS.big?`<button class="btn d" onclick="syOkBig()">اعتماد حذف ${SYS.big} سجلاً من كل الأجهزة</button>`:''}<button class="btn" onclick="syKick(true)">مزامنة الآن</button><button class="btn s" onclick="syOpen()">تغيير الإعداد</button><button class="btn s" onclick="syOff()">إيقاف المزامنة</button><p class="m">تشفير انتقائي: بيانات الزبائن (الصيانة، المستعمل، الديون، الطلبات، الحجوزات) مشفّرة على الجهاز قبل الرفع، بينما يبقى المخزون العام خفيفاً وسريعاً.</p>`:`<p class="m">بيانات المحل تصير واحدة على كل الأجهزة. بيانات الزبائن الحساسة تُشفَّر على الجهاز قبل الرفع.</p><button class="btn" onclick="syOpen()">إعداد المزامنة</button>`}};
-MORE.push({g:'data',o:10,l:'المزامنة بين الأجهزة',fn:"go('st_sync')",n:()=>syCfg().on?SYM[SYS.st]:'متوقفة'});
+MORE.push({g:'data',o:10,l:'المزامنة بين الأجهزة',ao:1,fn:"go('st_sync')",n:()=>syCfg().on?SYM[SYS.st]:'متوقفة'});
 HK.saved.push(()=>{window._syDirty=1});
 
 /* مراقبة ذكية خفيفة جداً بدون استهلاك المعالج في الفحص المتكرر */
