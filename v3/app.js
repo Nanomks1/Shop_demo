@@ -5,7 +5,7 @@
 
 /* ---------- الإقلاع ---------- */
 $('bk').innerHTML = ic('back'); $('srb').innerHTML = ic('search'); $('lkb').innerHTML = I('lock'); $('syb').innerHTML = I('cloud');
-S.trash = S.trash.filter(t => Date.now() - t.t < 2592e6);
+S.trash = S.trash.filter(t => Date.now() - t.t < trashDays() * 864e5);
 try { navigator.storage.persist(); } catch (e) { }
 startHistory();
 render();

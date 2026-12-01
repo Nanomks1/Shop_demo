@@ -138,7 +138,7 @@ if(typeof navigator!='undefined'&&navigator.onLine===false){syStat('offline');re
 SYS.busy=true;syStat('busy');try{await syGetKey();let st=syStt(),chg=0;
 if(st.fresh){chg+=await syPull(st,true);delete st.fresh;syPut2(st)}
 if(!syCfg().eu){const s0=syStt();delete s0.base['one/users'];delete s0.base['one/pin'];syPut2(s0);const c0=syCfg();c0.eu=1;localStorage.setItem('shopSyncCfg',JSON.stringify(c0))}
-syMark();st=syStt();
+if(SYS.mv!==ST.ver||Object.keys(syStt().dt).length){syMark();SYS.mv=ST.ver}st=syStt();
 if(st.dt['one/tags']){const g=await syReq('records?coll=eq.one&id=eq.tags');if(g[0]&&(!st.base['one/tags']||g[0].ts!==st.base['one/tags'].ts)){const cm0=syCollect();chg+=await syApply(g[0],st,cm0,true)}}
 const cur=syCollect(),rows=[],n=Date.now();
 for(const k in cur){const h=syH(JSON.stringify(cur[k]));if(!st.base[k]||st.base[k].h!==h){const[cc,id]=k.split('/'),enc=syIsEnc(k);let obj=cc=='meta'?IMG[id.slice(4)]:cur[k];if(cc=='meta'&&!obj)continue;if(cc=='items'&&obj&&obj.res){obj={...obj,_resEnc:await syEnc(JSON.stringify(obj.res))};delete obj.res}const js=JSON.stringify(obj);rows.push({coll:cc,id,data:enc?await syEnc(js):js,enc,deleted:false,ts:st.dt[k]||n,who:S.me||'',_k:k,_h:h})}}
@@ -181,7 +181,7 @@ try{
     if(!S.items.length&&!S.rp.length&&!(S.req||[]).length&&!(S.gg||[]).length){v={...v,r:'extra'};toast('المحل يحتوي بيانات: سيُحمَّل هذا الجهاز كجهاز إضافي')}
     else if(!(await sure('المحل يحتوي بيانات سابقة. رفع بيانات هذا الجهاز قد يستبدل الموظفين ورمز المدير والإعدادات على كل الأجهزة. هل تريد المتابعة؟','متابعة والرفع',false)))throw 'cancel';
   }
-  if(v.r=='extra'){await snapPre();SY_ARR.forEach(c=>{S[c]=[]})}syPut2({cur:SY_E0,curM:SY_E0,base:{},dt:{},fresh:v.r=='extra'?1:0,tagSnap:JSON.parse(JSON.stringify(S.tags))});save();syKick(true);toast('بدأت المزامنة بأمان')
+  if(v.r=='extra'){await snapPre();SY_ARR.forEach(c=>{S[c]=[]})}SYS.mv=-1;syPut2({cur:SY_E0,curM:SY_E0,base:{},dt:{},fresh:v.r=='extra'?1:0,tagSnap:JSON.parse(JSON.stringify(S.tags))});save();syKick(true);toast('بدأت المزامنة بأمان')
 }catch(e){
   if(old)localStorage.setItem('shopSyncCfg',old);else localStorage.removeItem('shopSyncCfg');
   if(oldTok)localStorage.setItem('shopSyncTok',oldTok);
@@ -190,7 +190,7 @@ try{
 }}
 function syOff(){if(!isAdmin())return toast('للمدير فقط');sure('إيقاف المزامنة على هذا الجهاز؟ تبقى البيانات المحلية كما هي.','إيقاف').then(y=>{if(y){const c=syCfg();c.on=0;localStorage.setItem('shopSyncCfg',JSON.stringify(c));syStat('off');render()}})}
 VW.st_sync=()=>{const c=syCfg();return{t:'المزامنة',h:c.on?`<div class="card"><b>${SYM[SYS.st]||''}</b><div class="m">${esc(SYS.msg)}${SYS.last?' · آخر مزامنة '+new Date(SYS.last).toLocaleTimeString('ar-MA'):''}</div></div>${SYS.big?`<button class="btn d" onclick="syOkBig()">اعتماد حذف ${SYS.big} سجلاً من كل الأجهزة</button>`:''}<button class="btn" onclick="syKick(true)">مزامنة الآن</button><button class="btn s" onclick="syOpen()">تغيير الإعداد</button><button class="btn s" onclick="syOff()">إيقاف المزامنة</button><p class="m">تشفير انتقائي: بيانات الزبائن (الصيانة، المستعمل، الديون، الطلبات، الحجوزات) مشفّرة على الجهاز قبل الرفع، بينما يبقى المخزون العام خفيفاً وسريعاً.</p>`:`<p class="m">بيانات المحل تصير واحدة على كل الأجهزة. بيانات الزبائن الحساسة تُشفَّر على الجهاز قبل الرفع.</p><button class="btn" onclick="syOpen()">إعداد المزامنة</button>`}};
-MORE.push({g:'data',o:10,l:'المزامنة بين الأجهزة',ao:1,fn:"go('st_sync')",n:()=>syCfg().on?SYM[SYS.st]:'متوقفة'});
+MORE.push({g:'data',o:10,l:'المزامنة بين الأجهزة',ao:1,loc:1,fn:"go('st_sync')",n:()=>syCfg().on?SYM[SYS.st]:'متوقفة'});
 HK.saved.push(()=>{window._syDirty=1});
 
 /* مراقبة ذكية خفيفة جداً بدون استهلاك المعالج في الفحص المتكرر */

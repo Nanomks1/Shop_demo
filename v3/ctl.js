@@ -6,7 +6,7 @@
 const meU = () => S.users.find(u => u.name == S.me) || null;
 
 /* ---------- سجل النشاط (للمدير فقط · آخر 60 يوماً · يتزامن مشفّراً) ---------- */
-const LOGKEEP = 60 * 864e5, LOGMAX = 800;
+const LOGMAX = 800;
 const CCOLL = { rp: 'صيانة', debt: 'دين', req: 'طلب زبون', used: 'شراء مستعمل' };   // سجلات الزبائن: لا نكتب أسماءها في السجل
 const logLbl = (coll, label) => CCOLL[coll] ? CCOLL[coll] + ' (سجل زبون)' : String(label || '');
 function logAct(a, d) {
@@ -14,7 +14,7 @@ function logAct(a, d) {
 }
 function logPrune() {
   try {
-    const cut = Date.now() - LOGKEEP; let L = (S.log || []).filter(x => x && x.t > cut);
+    const cut = Date.now() - lgDays() * 864e5; let L = (S.log || []).filter(x => x && x.t > cut);
     if (L.length > LOGMAX) L = L.sort((a, b) => b.t - a.t).slice(0, LOGMAX);
     if (L.length != (S.log || []).length) S.log = L;
   } catch (e) { }
@@ -43,7 +43,7 @@ VW.st_log = () => {
   const A = S.log || [], L = A.slice().sort((a, b) => b.t - a.t).slice(0, 150);
   return {
     t: 'سجل النشاط',
-    h: `<p class="m">آخر 60 يوماً · ${A.length} عملية${A.length > 150 ? ' (يُعرض الأحدث 150)' : ''} · يسجّل الحذف والاسترجاع وتغيير الأسعار والمستخدمين والصلاحيات والاستعادة.</p>`
+    h: `<p class="m">آخر ${lgDays()} يوماً · ${A.length} عملية${A.length > 150 ? ' (يُعرض الأحدث 150)' : ''} · يسجّل الحذف والاسترجاع وتغيير الأسعار والمستخدمين والصلاحيات والاستعادة.</p>`
       + (L.map(x => `<div class="card"><div class="row2"><b>${esc(x.a)}</b><span class="m"><bdi>${fd(x.t)}</bdi></span></div><div class="m">${esc(x.by || '—')}${x.d ? ' · ' + esc(x.d) : ''}</div></div>`).join('') || emptyBox('لا توجد عمليات مسجلة بعد'))
   };
 };
@@ -172,11 +172,85 @@ function ctlMsg() {
   return `<div class="card" style="border:1px solid var(--p);margin:8px 0"><div class="row2"><b>رسالة المعلم</b><button class="bkx" onclick="msgX('${m.id}')" aria-label="إغلاق">✕</button></div><div style="white-space:pre-wrap;margin-top:4px">${esc(m.tx)}</div></div>`;
 }
 
+/* ---------- التنظيف التلقائي وتقدير الامتلاء ---------- */
+function trashDays() { return +(S.cfg.trD) || 30; }
+function lgDays() { return +(S.cfg.lgD) || 60; }
+const CLN_T = [[7, '7 أيام'], [30, '30 يوماً'], [90, '90 يوماً']], CLN_L = [[30, '30 يوماً'], [60, '60 يوماً'], [180, '180 يوماً']];
+const clnLbl = (L, v) => (L.find(x => x[0] == v) || [0, v + ' يوم'])[1];
+function clnEd(k) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const T = k == 'trD' ? CLN_T : CLN_L, cur = k == 'trD' ? trashDays() : lgDays();
+  ask(k == 'trD' ? 'مدة حفظ المحذوفات' : 'مدة حفظ سجل النشاط', [{ k: 'd', l: 'الحفظ لمدة', t: 'sel', o: T.map(x => x[1]), v: clnLbl(T, cur) }]).then(v => { const o = v && T.find(x => x[1] == v.d); if (o) upd(() => { S.cfg[k] = o[0]; }); });
+}
+function clnAuto() {
+  if (!isAdmin()) return toast('للمدير فقط');
+  if (+S.cfg.rpAuto) return upd(() => { S.cfg.rpAuto = 0; logAct('أرشفة تلقائية', 'إيقاف'); });
+  const n = typeof rpOld == 'function' ? rpOld().length : 0;
+  sure('تفعيل الحذف التلقائي للصيانات المسلّمة الأقدم من ' + rpArchLbl() + ' (وبعد انتهاء ضمانها)؟' + (n ? ' يوجد الآن ' + n + ' صيانة مؤهلة وستُحذف تدريجياً (حتى 100 في كل فتح للتطبيق) من كل الأجهزة.' : '') + ' تُؤخذ نسخة تلقائية داخل الهاتف قبل كل حذف، ويُنصح بحفظ نسخة خارجية أولاً.', 'تفعيل').then(y => { if (y) upd(() => { S.cfg.rpAuto = 1; logAct('أرشفة تلقائية', 'تفعيل'); }); });
+}
+function autoClean() {
+  try {
+    if (!+(S.cfg.rpAuto) || typeof rpOld != 'function' || typeof snapPre != 'function') return;
+    const a = rpOld().slice(0, 100); if (!a.length) return;
+    snapPre().then(() => {
+      const ids = new Set(a.map(x => x.id)); S.rp = S.rp.filter(x => !ids.has(x.id));
+      logAct('أرشفة تلقائية', a.length + ' صيانة مسلّمة قديمة'); save();
+      if (typeof cleanOldRpMedia == 'function') cleanOldRpMedia();
+      render();
+    }).catch(() => { });
+  } catch (e) { }
+}
+setTimeout(autoClean, 4000);
+function stFillCard() {
+  const n = (localStorage.getItem('shop3') || '').length, rp = S.rp || [];
+  const avg = rp.length ? Math.round(JSON.stringify(rp).length / rp.length) : 0;
+  const cut = Date.now() - 60 * 864e5, pd = rp.filter(r => r.t0 > cut).length / 60;
+  const days = pd > 0 && avg ? Math.floor(Math.max(0, 5e6 - n) / (avg * pd)) : 0;
+  const est = !days ? 'لا يمكن التقدير بعد' : days > 3650 ? 'أكثر من 10 سنوات' : days > 400 ? '~' + (days / 365).toFixed(1) + ' سنة' : '~' + days + ' يوماً';
+  return `<h3>تقدير امتلاء الذاكرة</h3><div class="card"><div class="row2"><b>متوسط حجم الصيانة</b><span class="m">${avg} حرفاً</span></div><div class="row2" style="margin-top:6px"><b>معدل الاستلام (آخر 60 يوماً)</b><span class="m">${pd.toFixed(1)} يومياً</span></div><div class="row2" style="margin-top:6px"><b>تمتلئ الذاكرة بعد نحو</b><span class="m">${est}</span></div><div class="m" style="margin-top:6px">تقدير تقريبي من الصيانات وحدها، ويتغير بالأرشفة والتنظيف.</div></div>`;
+}
+VW.st_clean = () => {
+  if (!isAdmin()) return { t: 'التنظيف التلقائي', h: '<p class="m">للمدير فقط.</p>' };
+  const R = (l, d, on, v) => `<div class="card row2"><div class="f1"><b>${l}</b><div class="m">${d}</div></div><button class="btn s sm" onclick="${on}">${v}</button></div>`;
+  return {
+    t: 'التنظيف التلقائي',
+    h: '<p class="m">يبقي التطبيق خفيفاً ولا يمتلئ، دون أن تحذف شيئاً بيدك.</p>'
+      + R('حذف الصيانات المسلّمة القديمة تلقائياً', 'بعد مدة الأرشفة وانتهاء الضمان، من كل الأجهزة', 'clnAuto()', +S.cfg.rpAuto ? 'مفعّل' : 'متوقف')
+      + R('مدة أرشفة الصيانات المسلّمة', 'تُحسب من يوم التسليم', 'rpArchEd()', typeof rpArchLbl == 'function' ? rpArchLbl() : '')
+      + R('مدة حفظ المحذوفات', 'ثم تُحذف نهائياً من سلة المحذوفات', "clnEd('trD')", clnLbl(CLN_T, trashDays()))
+      + R('مدة حفظ سجل النشاط', 'ما قبلها يُمسح تلقائياً', "clnEd('lgD')", clnLbl(CLN_L, lgDays()))
+      + stFillCard()
+  };
+};
+
+/* ---------- حماية الدخول ---------- */
+const ADMIN_PMIN = 6;
+const lkTries = () => +(S.cfg.lkN) || 5, lkWait = () => +(S.cfg.lkW) || 10;
+const SEC_N = [[3, '3 محاولات'], [5, '5 محاولات'], [10, '10 محاولات']], SEC_W = [[10, '10 ثوانٍ'], [30, '30 ثانية'], [60, 'دقيقة'], [300, '5 دقائق']];
+function secEd(k) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const T = k == 'lkN' ? SEC_N : SEC_W, cur = k == 'lkN' ? lkTries() : lkWait();
+  ask(k == 'lkN' ? 'المحاولات الخاطئة قبل الانتظار' : 'مدة الانتظار بعد الأخطاء', [{ k: 'd', l: k == 'lkN' ? 'عدد المحاولات' : 'مدة الانتظار', t: 'sel', o: T.map(x => x[1]), v: clnLbl(T, cur) }]).then(v => { const o = v && T.find(x => x[1] == v.d); if (o) upd(() => { S.cfg[k] = o[0]; logAct('حماية الدخول', (k == 'lkN' ? 'المحاولات: ' : 'الانتظار: ') + o[1]); }); });
+}
+VW.st_sec = () => {
+  if (!isAdmin()) return { t: 'حماية الدخول', h: '<p class="m">للمدير فقط.</p>' };
+  const R = (l, d, on, v) => `<div class="card row2"><div class="f1"><b>${l}</b><div class="m">${d}</div></div><button class="btn s sm" onclick="${on}">${v}</button></div>`;
+  return {
+    t: 'حماية الدخول',
+    h: '<p class="m">تسري على شاشة الدخول والقفل السريع. العدّاد يبقى حتى لو أُغلق التطبيق وأُعيد فتحه.</p>'
+      + R('المحاولات الخاطئة قبل الانتظار', 'ثم يُمنع الدخول مؤقتاً', "secEd('lkN')", clnLbl(SEC_N, lkTries()))
+      + R('مدة الانتظار', 'قبل السماح بمحاولة جديدة', "secEd('lkW')", clnLbl(SEC_W, lkWait()))
+      + `<div class="card"><div class="m">رمز المدير الجديد لا يقل عن ${ADMIN_PMIN} أرقام (رمز الموظف 4 على الأقل). رمز المدير الحالي إن كان أقصر يبقى يعمل حتى تغيّره من «حسابي».</div></div>`
+  };
+};
+
 /* ---------- التسجيل في قائمة المزيد ---------- */
 MORE.push(
   { g: 'dev', o: 5, l: 'حسابي', d: 'تغيير رمزي الشخصي', fn: "go('st_me')", n: () => S.me || '' },
   { g: 'dev', o: 15, l: 'ترتيب الرئيسية', d: 'إخفاء الأقسام وترتيبها في رئيسية هذا الجهاز', fn: "go('st_hm')" },
   { g: 'work', o: 5, l: 'رسالة المعلم', d: 'ملاحظة قصيرة تظهر في رئيسية الجميع وتنتهي تلقائياً', fn: 'msgEd()', ao: 1, n: () => msgActive() ? 'مفعّلة' : '' },
-  { g: 'adm', o: 7, l: 'سجل النشاط', d: 'من حذف واسترجع وغيّر الأسعار والصلاحيات (آخر 60 يوماً)', fn: "go('st_log')", ao: 1, n: () => (S.log || []).length || '' },
+  { g: 'adm', o: 7, l: 'سجل النشاط', d: 'من حذف واسترجع وغيّر الأسعار والصلاحيات', fn: "go('st_log')", ao: 1, n: () => (S.log || []).length || '' },
+  { g: 'adm', o: 8, l: 'التنظيف التلقائي', d: 'أرشفة الصيانات القديمة، مدة المحذوفات والسجل، وتقدير امتلاء الذاكرة', fn: "go('st_clean')", ao: 1, n: () => +S.cfg.rpAuto ? 'مفعّل' : '' },
+  { g: 'adm', o: 9, l: 'حماية الدخول', d: 'عدد المحاولات الخاطئة ومدة الانتظار', fn: "go('st_sec')", ao: 1, n: () => lkTries() + ' / ' + lkWait() + ' ث' },
   { g: 'adm', o: 40, l: 'أجهزة المحل', d: 'آخر ظهور وإصدار كل هاتف، وما تفعله عند ضياع هاتف', fn: "go('st_dev')", ao: 1, n: () => (S.dev || []).length || '' }
 );

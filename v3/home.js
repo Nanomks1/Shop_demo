@@ -177,7 +177,7 @@ VW.st_grp = () => {
   const L = MORE.filter(x => moreGrp(x) == g && moreOk(x)).sort((a, b) => (a.o || 50) - (b.o || 50));
   const R = x => {
     const sub = x.n ? x.n() : '', d = moreDesc(x);
-    return `<button class="card st-card" onclick="${x.fn}"><div class="st-txt"><b>${esc(x.l)}</b>${d ? `<div class="m">${esc(d)}</div>` : ''}</div>${sub ? `<span class="m st-val">${esc(sub)}</span>` : ''}<span class="st-arr">${ic('back')}</span></button>`;
+    return `<button class="card st-card" onclick="${x.fn}"><div class="st-txt"><b>${esc(x.l)}</b><div class="m">${esc(d)}${d ? ' · ' : ''}<b>${(x.loc || moreGrp(x) == 'dev') ? 'هذا الجهاز فقط' : 'يتزامن'}</b></div></div>${sub ? `<span class="m st-val">${esc(sub)}</span>` : ''}<span class="st-arr">${ic('back')}</span></button>`;
   };
   const A = L.filter(x => x.adv), B = L.filter(x => !x.adv);
   return {
@@ -193,9 +193,9 @@ MORE.push(
   } },
   { g: 'dev', o: 20, l: 'القفل التلقائي', d: 'يقفل التطبيق بعد مدة بلا استعمال أو عند الخروج منه (لهذا الجهاز)', fn: 'lkEd()', n: () => lkTxt(lkSecs()) },
   { g: 'adm', o: 5, l: 'المستخدمون والصلاحيات', d: 'إضافة موظفين وتعديل أسمائهم وتحديد صلاحياتهم', fn: "go('st_users')", ao: 1 },
-  { g: 'adm', o: 6, l: 'شاشة الدخول', d: 'موحّدة: أسماء الجميع ولوحة الرمز في شاشة واحدة، أو القديمة (موظف ثم مدير)', fn: 'lgUTog()', ao: 1, n: () => lgU() ? 'موحّدة' : 'القديمة' },
-  { g: 'adm', o: 20, l: 'النسخ الاحتياطي والاستعادة', d: 'حفظ نسخة مشفرة من البيانات أو استعادتها', fn: "go('st_bk')", ao: 1 },
-  { g: 'adm', o: 30, l: 'سلة المحذوفات', d: 'استرجاع ما حُذف خلال آخر 30 يوماً', fn: "go('st_trash')", cn: 'trash', n: () => S.trash.length || '' },
+  { g: 'adm', o: 6, l: 'شاشة الدخول', d: 'موحّدة: أسماء الجميع ولوحة الرمز في شاشة واحدة، أو القديمة (موظف ثم مدير)', fn: 'lgUTog()', ao: 1, adv: 1, n: () => lgU() ? 'موحّدة' : 'القديمة' },
+  { g: 'adm', o: 20, l: 'النسخ الاحتياطي والاستعادة', d: 'حفظ نسخة مشفرة من البيانات أو استعادتها', fn: "go('st_bk')", ao: 1, loc: 1 },
+  { g: 'adm', o: 30, l: 'سلة المحذوفات', d: 'استرجاع ما حُذف مؤخراً (المدة من إعدادات التنظيف)', fn: "go('st_trash')", cn: 'trash', n: () => S.trash.length || '' },
   { g: 'work', o: 90, adv: 1, l: 'كل الوسوم (قائمة كاملة)', d: 'كل القوائم (ماركات، ألوان، سعات، أمانات...) في مكان واحد', fn: "go('st_tags')" }
 );
 /* ---------- المظهر: 4 ثيمات متقنة، 3 خطوط عربية، تدريج ناعم للخط (0.5px) والعرض (2.5%) مع معاينة حية ---------- */
@@ -360,7 +360,7 @@ function tgAdd(g) {
 }
 /* ---------- المحذوفات ---------- */
 VW.st_trash = () => ({
-  t: 'المحذوفات (30 يوماً)',
+  t: 'المحذوفات (' + trashDays() + ' يوماً)',
   h: !can('trash')
     ? '<p class="m">الاسترجاع من سلة المحذوفات للمدير فقط (يمكن فتحها للجميع من الصلاحيات).</p>'
     : (S.trash.map(t => `<div class="card row2"><div class="f1"><b>${esc(t.label)}</b><div class="m"><bdi>${fd(t.t)}</bdi>${t.by ? ' · ' + esc(t.by) : ''}</div></div><button class="btn s sm" onclick="restore('${t.id}')">استرجاع</button></div>`).join('') || emptyBox('سلة المحذوفات فارغة'))

@@ -20,14 +20,14 @@ async function bkDecObj(b64, pin) {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, key, u.subarray(12));
   return JSON.parse(new TextDecoder().decode(pt));
 }
-async function makeSafeBackupJson(pinOrHash) {
+async function makeSafeBackupJson(pinOrHash, pw) {
   const copy = bkCopy();
   const resMap = {}, upins = {};
   (copy.items || []).forEach(i => { if (i.res) { resMap[i.id] = i.res; delete i.res; } });
   (copy.users || []).forEach(u => { if (u.pin) { upins[u.name] = u.pin; delete u.pin; } });
   const CC = ['rp', 'used', 'debt'];
   const custData = { rp: copy.rp || [], req: copy.req || [], used: copy.used || [], debt: copy.debt || [], res: resMap, upins, trash: (copy.trash || []).filter(t => CC.includes(t.coll)) };
-  copy._at = Date.now(); copy._n = bkSize(copy);
+  copy._at = Date.now(); copy._n = bkSize(copy); if (pw) copy._pw = 1;   // _pw: مشفّرة بكلمة سر مستقلة
   copy._encCust = await bkEncObj(custData, pinOrHash);
   copy.rp = []; copy.req = []; copy.used = []; copy.debt = []; copy.trash = (copy.trash || []).filter(t => !CC.includes(t.coll));
   delete copy.pin; if (copy.cfg) delete copy.cfg.lk;
@@ -87,11 +87,12 @@ function snapList() {
 }
 function BKP() {
   if (!isAdmin()) return toast('النسخ الاحتياطي للمدير فقط');
-  ask('تأكيد رمز المدير لتشفير بيانات الزبائن', [{ k: 'p', l: 'رمز المدير (سيُستخدم لتشفير بيانات الزبائن في النسخة)', t: 'password' }], 'حفظ النسخة').then(async v => {
+  ask('تأكيد رمز المدير لتشفير بيانات الزبائن', [{ k: 'p', l: 'رمز المدير (للتأكيد)', t: 'password' }, { k: 'w', l: 'كلمة سر للنسخة (اختياري، 6 أحرف فأكثر): أقوى من الرمز وتُطلب عند الاستعادة. فارغ = يُستعمل رمز المدير', v: '' }], 'حفظ النسخة').then(async v => {
     if (!v || !v.p) return;
     if (!hv(v.p, S.pin)) return toast('رمز المدير خاطئ');
+    const w = (v.w || '').trim(); if (w && w.length < 6) return toast('كلمة سر النسخة 6 أحرف على الأقل');
     try {
-      const js = await makeSafeBackupJson(v.p), a = document.createElement('a');
+      const js = await makeSafeBackupJson(w || v.p, !!w), a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([js], { type: 'application/json' }));
       a.download = 'aziz-shop-backup-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click(); S.cfg.lb = Date.now(); save(); render();
@@ -118,12 +119,12 @@ function RST(f) {
     if (!(await sure('استبدال كل البيانات الحالية بالنسخة؟' + w + ' تُحفظ بياناتك الحالية أولاً كنسخة «قبل استعادة».', 'استعادة'))) return;
     const pre = snapPre();
     if (!d._encCust) { await pre; bkApplyS(d); location.reload(); return; }
-    const v = await ask('فك تشفير بيانات الزبائن', [{ k: 'p', l: 'أدخل رمز المدير الذي حُفظت به النسخة', t: 'password' }], 'فك التشفير والاستعادة');
+    const v = await ask('فك تشفير بيانات الزبائن', [d._pw ? { k: 'p', l: 'أدخل كلمة سر النسخة', t: 'text', v: '' } : { k: 'p', l: 'أدخل رمز المدير الذي حُفظت به النسخة', t: 'password' }], 'فك التشفير والاستعادة');
     if (!v || !v.p) return;
     try {
       let cust;
       try { cust = await bkDecObj(d._encCust, v.p); } catch (e1) { try { cust = await bkDecObj(d._encCust, hs(v.p)); } catch (e2) { cust = await bkDecObj(d._encCust, hsL(v.p)); } }
-      delete d._encCust;
+      delete d._encCust; delete d._pw;
       d.rp = cust.rp || []; d.req = cust.req || []; d.used = cust.used || []; d.debt = cust.debt || [];
       (d.items || []).forEach(i => { if (cust.res && cust.res[i.id]) i.res = cust.res[i.id]; });
       if (cust.upins) (d.users || []).forEach(u => { if (cust.upins[u.name]) u.pin = cust.upins[u.name]; });

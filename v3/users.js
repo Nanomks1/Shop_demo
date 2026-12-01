@@ -64,7 +64,7 @@ const uEd = needAdm(function (i) {
     });
   });
 });
-const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد', t: 'password' }]).then(v => { if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
+const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد (' + ADMIN_PMIN + ' أرقام على الأقل)', t: 'password' }]).then(v => { if (v && v.p && v.p.length < ADMIN_PMIN) return toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
 function pTog(k) { if (isAdmin()) upd(() => { logAct('صلاحية عامة', PL[k] + ' ← ' + (S.perm[k] == 'e' ? 'المدير فقط' : 'الجميع')); S.perm[k] = S.perm[k] == 'e' ? 'a' : 'e'; }); }
 function who() {
   ask('من أنت؟', [{ k: 'u', l: 'المستخدم', t: 'sel', o: S.users.map(u => u.name), v: S.me }], 'اختيار').then(v => {
@@ -83,6 +83,7 @@ function who() {
 function setup() {
   ask('مرحباً في ' + shopName() + '! إعداد المدير', [{ k: 'n', l: 'اسمك' }, { k: 'p', l: 'رمز المدير (لحماية الصلاحيات)', t: 'password' }], 'ابدأ').then(v => {
     if (!v || !v.n.trim() || !v.p) return setup();
+    if (v.p.length < ADMIN_PMIN) { toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); return setup(); }
     S.users = [{ name: v.n.trim(), admin: true }]; S.me = v.n.trim(); S.pin = hs(v.p); admSet(true); save(); render();
   });
 }
@@ -108,9 +109,10 @@ function lkEd() {
     const o = v && O.find(x => x[1] == v.t); if (o) upd(() => { S.cfg.lkp = o[0]; });
   });
 }
-const TRIES = {};
-function tryBlocked(k, m, pad) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); if (Date.now() < t.until) { if (m) m.textContent = 'انتظر 10 ثوانٍ ثم أعد المحاولة'; pkTap(pad, 'C'); return true; } return false; }
-function tryFail(k, m, pad, txt) { const t = TRIES[k]; t.n++; pkTap(pad, 'C'); if (t.n >= 5) { t.n = 0; t.until = Date.now() + 10000; if (m) m.textContent = 'محاولات كثيرة! انتظر 10 ثوانٍ'; } else if (m) m.textContent = txt; }
+const TRIES = (() => { try { const o = JSON.parse(localStorage.getItem('shopTries') || '{}'); Object.keys(o).forEach(k => { if (!o[k]) delete o[k]; }); return o; } catch (e) { return {}; } })();
+const trSave = () => { try { localStorage.setItem('shopTries', JSON.stringify(TRIES)); } catch (e) { } };   // العدّاد يبقى بعد إغلاق التطبيق
+function tryBlocked(k, m, pad) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); if (Date.now() < t.until) { if (m) m.textContent = 'انتظر ' + Math.ceil((t.until - Date.now()) / 1000) + ' ثانية ثم أعد المحاولة'; pkTap(pad, 'C'); return true; } trSave(); return false; }
+function tryFail(k, m, pad, txt) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); t.n++; pkTap(pad, 'C'); if (t.n >= lkTries()) { t.n = 0; t.until = Date.now() + lkWait() * 1000; if (m) m.textContent = 'محاولات كثيرة! انتظر ' + lkWait() + ' ثانية'; } else if (m) m.textContent = txt; trSave(); }
 function closeOverlaysForLock() {   // نغطي النافذة المفتوحة بشاشة القفل ولا نغلقها، فلا يضيع ما كتبته
   const a = document.activeElement; if (a && a.blur) a.blur();
   sugClose();
