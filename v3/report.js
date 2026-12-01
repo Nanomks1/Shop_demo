@@ -492,5 +492,5 @@
     if (!c.rm || (typeof noRem == 'function' && noRem()) || sentToday() || isOffDay(d) || d.getHours() < c.rh || S.cfg.rx == d.toDateString()) return '';
     return `<div class="card row2">${I('alert')}<span class="f1">لم يُرسل تقرير اليوم بعد</span><button class="btn sm" onclick="go('rep')">افتح التقرير</button><button class="btn s sm" aria-label="لا تقرير اليوم" onclick="rcSkip()">✕</button></div>`;
   });
-  MORE.push({ g: 'work', o: 20, l: 'التقرير اليومي', d: 'ما يظهر في التقرير ونص الواتساب، رقم المعلم، وتذكير الإرسال', fn: "go('st_rep')" });
+  MORE.push({ g: 'work', o: 20, ao: 1, l: 'التقرير اليومي', d: 'ما يظهر في التقرير ونص الواتساب، رقم المعلم، وتذكير الإرسال', fn: "go('st_rep')" });
 })();

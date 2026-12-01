@@ -31,7 +31,7 @@ function bootRescue() {
     if (!b) return go2();
     sure('لا توجد بيانات سليمة على هذا الجهاز، لكن وُجدت نسخة تلقائية بتاريخ ' + fd(b.rec.at) + ' فيها ' + b.z + ' سجلاً. استعادتها؟', 'استعادة', false).then(y => {
       if (!y) return go2();
-      LOAD_BAD = 0; S = { ...load(), ...b.rec.data }; save(); location.reload();
+      LOAD_BAD = 0; S = { ...load(), ...b.rec.data }; save(); reloadNow();
     });
   }).catch(go2);
 }

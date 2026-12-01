@@ -1,6 +1,6 @@
 /* ============================================================
    ctl.js — تحكم المدير: سجل النشاط، صلاحيات لكل موظف، الوضع المبسّط،
-   إخفاء وترتيب الأقسام، حسابي، أجهزة المحل، رسالة المعلم.
+   إخفاء وترتيب الأقسام، أجهزة المحل، رسالة المعلم.
    يُحمَّل بعد adminset.js وقبل app.js.
    ============================================================ */
 const meU = () => S.users.find(u => u.name == S.me) || null;
@@ -105,30 +105,6 @@ VW.st_hm = () => {
   };
 };
 
-/* ---------- حسابي ---------- */
-VW.st_me = () => {
-  const u = meU();
-  if (!u) return { t: 'حسابي', h: '<p class="m">لا يوجد مستخدم محدد.</p>' };
-  return {
-    t: 'حسابي',
-    h: `<div class="card"><div class="row2"><b>${esc(u.name)}</b><span class="m">${u.admin ? 'مدير' : 'موظف'}</span></div></div>`
-      + (u.admin ? '<button class="btn" onclick="pinCh()">تغيير رمز المدير</button>' : `<button class="btn" onclick="meChPin()">${u.pin ? 'تغيير رمزي' : 'تعيين رمز لي'}</button>`)
-      + '<button class="btn s" onclick="go(\'st_hm\')">ترتيب الرئيسية</button>'
-  };
-};
-function meChPin() {
-  const u = meU(); if (!u || u.admin) return;
-  const F = []; if (u.pin) F.push({ k: 'c', l: 'رمزك الحالي', t: 'password' });
-  F.push({ k: 'p', l: 'الرمز الجديد (4 أرقام على الأقل)', t: 'password' });
-  ask('تغيير رمزي', F).then(v => {
-    if (!v) return;
-    if (u.pin && !hv(v.c || '', u.pin)) return toast('الرمز الحالي خاطئ');
-    if (!v.p || v.p.length < 4) return toast('الرمز الجديد 4 أرقام على الأقل');
-    upd(() => { const x = meU(); if (x && !x.admin) { x.pin = hs(v.p); logAct('تغيير رمز موظف', x.name); } });
-    toast('تم تغيير رمزك');
-  });
-}
-
 /* ---------- أجهزة المحل ---------- */
 const DEVOLD = 3 * 864e5;
 function devName() { const u = navigator.userAgent || ''; return /iPhone|iPad/.test(u) ? 'آيفون' : /Android/.test(u) ? 'أندرويد' : /Windows|Macintosh|Linux/.test(u) ? 'حاسوب' : 'جهاز'; }
@@ -150,7 +126,7 @@ VW.st_dev = () => {
     t: 'أجهزة المحل',
     h: '<p class="m">كل هاتف يظهر هنا بعد أن يزامن مرة. «غائب» يعني لم يزامن منذ 3 أيام، و«قديم» يعني إصداره أقدم من هذا الجهاز.</p>'
       + (L.map(d => { const old = n - d.t > DEVOLD, ver = d.v != cur; return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
-      + '<h3>هاتف ضائع أو مسروق؟</h3><div class="card"><div class="m">1) غيّر كلمة سر حساب المحل في Supabase، فيطلب كل جهاز إعادة إدخالها وينقطع المفقود عن المزامنة.<br>2) غيّر رمز المدير من «حسابي».<br>3) إن كان رمز التشفير معروفاً لمن لا يجب أن يعرفه فأعد إعداد المزامنة برمز جديد على كل الأجهزة.</div></div>'
+      + '<h3>هاتف ضائع أو مسروق؟</h3><div class="card"><div class="m">1) غيّر كلمة سر حساب المحل في Supabase، فيطلب كل جهاز إعادة إدخالها وينقطع المفقود عن المزامنة.<br>2) غيّر رمز المدير من «المستخدمين».<br>3) إن كان رمز التشفير معروفاً لمن لا يجب أن يعرفه فأعد إعداد المزامنة برمز جديد على كل الأجهزة.</div></div>'
   };
 };
 
@@ -202,12 +178,14 @@ function autoClean() {
 }
 setTimeout(autoClean, 4000);
 function stFillCard() {
-  const n = (localStorage.getItem('shop3') || '').length, rp = S.rp || [];
+  const n = ST.len, rp = S.rp || [], idb = IDBW.on;
   const avg = rp.length ? Math.round(JSON.stringify(rp).length / rp.length) : 0;
   const cut = Date.now() - 60 * 864e5, pd = rp.filter(r => r.t0 > cut).length / 60;
-  const days = pd > 0 && avg ? Math.floor(Math.max(0, 5e6 - n) / (avg * pd)) : 0;
-  const est = !days ? 'لا يمكن التقدير بعد' : days > 3650 ? 'أكثر من 10 سنوات' : days > 400 ? '~' + (days / 365).toFixed(1) + ' سنة' : '~' + days + ' يوماً';
-  return `<h3>تقدير امتلاء الذاكرة</h3><div class="card"><div class="row2"><b>متوسط حجم الصيانة</b><span class="m">${avg} حرفاً</span></div><div class="row2" style="margin-top:6px"><b>معدل الاستلام (آخر 60 يوماً)</b><span class="m">${pd.toFixed(1)} يومياً</span></div><div class="row2" style="margin-top:6px"><b>تمتلئ الذاكرة بعد نحو</b><span class="m">${est}</span></div><div class="m" style="margin-top:6px">تقدير تقريبي من الصيانات وحدها، ويتغير بالأرشفة والتنظيف.</div></div>`;
+  const cap = idb ? Math.max(0, (IDBW.quota || 0) - (IDBW.usage || 0)) : Math.max(0, 5e6 - n);
+  const days = pd > 0 && avg && cap ? Math.floor(cap / (avg * pd)) : 0;
+  const est = idb && !IDBW.quota ? 'واسعة جداً' : !days ? 'لا يمكن التقدير بعد' : days > 3650 ? 'أكثر من 10 سنوات' : days > 400 ? '~' + (days / 365).toFixed(1) + ' سنة' : '~' + days + ' يوماً';
+  const R = (l, v) => `<div class="row2" style="margin-top:6px"><b>${l}</b><span class="m">${v}</span></div>`;
+  return `<h3>الذاكرة</h3><div class="card">${R('نوع التخزين', idb ? 'IndexedDB (واسع)' : 'localStorage (حدّه نحو 5 ميغا)')}${R('حجم بيانات المحل', (n / 1e6).toFixed(1) + ' ميغا')}${R('متوسط حجم الصيانة', avg + ' حرفاً')}${R('معدل الاستلام (آخر 60 يوماً)', pd.toFixed(1) + ' يومياً')}${R('تمتلئ الذاكرة بعد نحو', est)}<div class="m" style="margin-top:6px">تقدير تقريبي من الصيانات وحدها، ويتغير بالأرشفة والتنظيف.</div></div>`;
 }
 VW.st_clean = () => {
   if (!isAdmin()) return { t: 'التنظيف التلقائي', h: '<p class="m">للمدير فقط.</p>' };
@@ -240,13 +218,12 @@ VW.st_sec = () => {
     h: '<p class="m">تسري على شاشة الدخول والقفل السريع. العدّاد يبقى حتى لو أُغلق التطبيق وأُعيد فتحه.</p>'
       + R('المحاولات الخاطئة قبل الانتظار', 'ثم يُمنع الدخول مؤقتاً', "secEd('lkN')", clnLbl(SEC_N, lkTries()))
       + R('مدة الانتظار', 'قبل السماح بمحاولة جديدة', "secEd('lkW')", clnLbl(SEC_W, lkWait()))
-      + `<div class="card"><div class="m">رمز المدير الجديد لا يقل عن ${ADMIN_PMIN} أرقام (رمز الموظف 4 على الأقل). رمز المدير الحالي إن كان أقصر يبقى يعمل حتى تغيّره من «حسابي».</div></div>`
+      + `<div class="card"><div class="m">رمز المدير الجديد لا يقل عن ${ADMIN_PMIN} أرقام (رمز الموظف 4 على الأقل). رمز المدير الحالي إن كان أقصر يبقى يعمل حتى تغيّره من «المستخدمين». ورموز الموظفين يحددها المدير وحده وتتزامن.</div></div>`
   };
 };
 
 /* ---------- التسجيل في قائمة المزيد ---------- */
 MORE.push(
-  { g: 'dev', o: 5, l: 'حسابي', d: 'تغيير رمزي الشخصي', fn: "go('st_me')", n: () => S.me || '' },
   { g: 'dev', o: 15, l: 'ترتيب الرئيسية', d: 'إخفاء الأقسام وترتيبها في رئيسية هذا الجهاز', fn: "go('st_hm')" },
   { g: 'work', o: 5, l: 'رسالة المعلم', d: 'ملاحظة قصيرة تظهر في رئيسية الجميع وتنتهي تلقائياً', fn: 'msgEd()', ao: 1, n: () => msgActive() ? 'مفعّلة' : '' },
   { g: 'adm', o: 7, l: 'سجل النشاط', d: 'من حذف واسترجع وغيّر الأسعار والصلاحيات', fn: "go('st_log')", ao: 1, n: () => (S.log || []).length || '' },

@@ -72,7 +72,7 @@ function restSnap(key) {
   AUTOBK.get(key).then(rec => {
     if (!rec || !rec.data) return toast('لا توجد هذه النسخة');
     sure('استعادة نسخة ' + fd(rec.at) + ' (' + bkSize(rec.data) + ' سجلاً)؟ يُحفظ وضعك الحالي أولاً كنسخة «قبل استعادة».' + (typeof syCfg == 'function' && syCfg().on ? BK_SYW : ''), 'استعادة').then(y => {
-      if (y) snapPre().then(() => { LOAD_BAD = 0; bkApplyS(rec.data); location.reload(); });
+      if (y) snapPre().then(() => { LOAD_BAD = 0; bkApplyS(rec.data); reloadNow(); });
     });
   }).catch(() => toast('تعذر قراءة النسخة'));
 }
@@ -118,7 +118,7 @@ function RST(f) {
     if (typeof syCfg == 'function' && syCfg().on) w += BK_SYW;
     if (!(await sure('استبدال كل البيانات الحالية بالنسخة؟' + w + ' تُحفظ بياناتك الحالية أولاً كنسخة «قبل استعادة».', 'استعادة'))) return;
     const pre = snapPre();
-    if (!d._encCust) { await pre; bkApplyS(d); location.reload(); return; }
+    if (!d._encCust) { await pre; bkApplyS(d); reloadNow(); return; }
     const v = await ask('فك تشفير بيانات الزبائن', [d._pw ? { k: 'p', l: 'أدخل كلمة سر النسخة', t: 'text', v: '' } : { k: 'p', l: 'أدخل رمز المدير الذي حُفظت به النسخة', t: 'password' }], 'فك التشفير والاستعادة');
     if (!v || !v.p) return;
     try {
@@ -131,7 +131,7 @@ function RST(f) {
       d.trash = [...(d.trash || []), ...(cust.trash || [])];
       d.pin = d.pin || S.pin;
       if (S.cfg && S.cfg.lk) d.cfg = { ...(d.cfg || {}), lk: S.cfg.lk };
-      await pre; bkApplyS(d); location.reload();
+      await pre; bkApplyS(d); reloadNow();
     } catch (e) { toast('الرمز خاطئ، تعذر فك تشفير بيانات الزبائن'); }
   };
   r.readAsText(f);
@@ -146,7 +146,7 @@ function abStatus() {
 }
 VW.st_bk = () => {
   if (!isAdmin()) return NOADM;
-  const n = (localStorage.getItem('shop3') || '').length, p = Math.round(n / 5e4), er = JSON.parse(localStorage.getItem('shopErr') || '[]');
+  const n = ST.len, p = stPct(n), er = JSON.parse(localStorage.getItem('shopErr') || '[]');
   return {
     t: 'النسخ الاحتياطي',
     h: '<p class="m">يتم تشفير بيانات الزبائن الحساسة (الصيانة، الطلبات، الحجوزات، ورموز الموظفين) داخل ملف النسخة الاحتياطية لحمايتها من التسريب.</p>'

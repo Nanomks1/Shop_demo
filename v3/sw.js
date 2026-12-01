@@ -1,8 +1,10 @@
-const CACHE = 'aziz-shop-v3-119';
+const CACHE = 'aziz-shop-v3-121';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './boot.js',
+  './store.js',
   './core.js',
   './icons.js',
   './topup.js',

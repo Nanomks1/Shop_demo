@@ -268,7 +268,7 @@ function asAppVer() {
   } catch (e) { return 'v3'; }
 }
 function asDiagText() {
-  const n = (localStorage.getItem('shop3') || '').length, p = Math.round(n / 5e4);
+  const n = ST.len, p = stPct(n);
   const er = JSON.parse(localStorage.getItem('shopErr') || '[]');
   const sy = typeof syCfg == 'function' && syCfg().on ? (SYM[SYS.st] || SYS.st) : 'متوقفة';
   return [
@@ -291,7 +291,7 @@ function asDiagClear() {
   render(); toast('تم مسح سجل الأخطاء');
 }
 VW.st_diag = () => {
-  const n = (localStorage.getItem('shop3') || '').length, p = Math.round(n / 5e4);
+  const n = ST.len, p = stPct(n);
   const er = JSON.parse(localStorage.getItem('shopErr') || '[]');
   const sy = typeof syCfg == 'function' && syCfg().on ? (SYM[SYS.st] || SYS.st) : 'متوقفة';
   const sh = typeof syHealth == 'function' ? syHealth() : {};

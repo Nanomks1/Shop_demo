@@ -121,11 +121,12 @@ const DEF = {
 let LOAD_BAD = 0;   // 1 = ملف بيانات هذا الجهاز تالف عند الإقلاع (يوقف المزامنة ويعرض استعادة نسخة تلقائية)
 function load(chk) {
   let o = {};
-  try { o = JSON.parse(localStorage.getItem('shop3') || '{}'); } catch (e) { if (chk) LOAD_BAD = 1; }
+  try { o = JSON.parse(stRaw() || '{}'); } catch (e) { if (chk) LOAD_BAD = 1; }
   const d = JSON.parse(JSON.stringify(DEF));
   return { ...d, ...o, tags: { ...d.tags, ...o.tags }, perm: { ...d.perm, ...o.perm }, cfg: { ...d.cfg, ...o.cfg } };
 }
 let S = load(1);
+ST.len = (stRaw() || '').length;   // حجم آخر نسخة محفوظة (حرفاً)
 const shopName = () => (S && S.cfg && S.cfg.shop && String(S.cfg.shop).trim()) || 'المحل';
 const offDays = () => (S && S.cfg && Array.isArray(S.cfg.offDays)) ? S.cfg.offDays : ((S && S.cfg && S.cfg.rc && Array.isArray(S.cfg.rc.nd)) ? S.cfg.rc.nd : []);
 const isOffDay = (d = new Date()) => offDays().includes(d.getDay());
@@ -201,7 +202,8 @@ function save() {
     HK.save.forEach(f => { try { f(); } catch (e) { } });
     try { const n0 = Date.now(); (S.trash || []).forEach(t => { if (t && !t.by && S.me && n0 - t.t < 6e4) t.by = S.me; }); } catch (e) { }   // من حذف (للسجلات الجديدة فقط)
     const j = JSON.stringify(S, imgReplacer);
-    localStorage.setItem('shop3', j);
+    stPut(j); ST.len = j.length;
+    try { const th = String((S.cfg || {}).th || ''); if (localStorage.getItem('shopTh') !== th) localStorage.setItem('shopTh', th); } catch (e) { }   // مرآة الثيم لإقلاع بلا وميض
     ST.dirty = 1; ST.ver++;
     HK.saved.forEach(f => { try { f(); } catch (e) { } });
     stWarn(j.length);
@@ -209,7 +211,7 @@ function save() {
 }
 /* تنبيه مرة في اليوم عند اقتراب ذاكرة المتصفح (نحو 5 ملايين حرف) من الامتلاء، دون أن يحجب زر «تراجع» */
 function stWarn(n) {
-  if (n < 4e6) return;
+  if (IDBW.on || n < 4e6) return;
   try {
     const t = $('ts'); if (t && !t.hidden) return;
     const d = new Date().toLocaleDateString('en-CA');
