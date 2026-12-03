@@ -2,7 +2,6 @@
    invcolor.js — الألوان: اقتراح ألوان الموديل أولاً + قراءة اللون من الصورة (كاميرا داخل التطبيق)
    يُحمَّل بعد barcode.js (يستعمل camErr) ويعتمد على csHex من invpochette.js.
    ============================================================ */
-
 /* ---------- اقتراح الألوان لكل موديل (تظهر أولاً بعلامة ★) ---------- */
 const colTop = cnt => Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4);
 function colSugPh() {   // الهواتف: ألوان نفس الموديل المسجلة سابقاً، وإلا الأكثر استعمالاً
@@ -24,7 +23,6 @@ function colSugCs(id) {   // البوشيط: ألوان الموديل (الأق
 }
 let CRT = 0;
 function colRef() { clearTimeout(CRT); CRT = setTimeout(() => { if ($('cc')) chipsR(); }, 250); }   // تحديث الاقتراح أثناء كتابة الموديل
-
 /* ---------- اللون من الصورة ---------- */
 const COL_BASE = ['أسود', 'أبيض', 'فضي', 'رمادي', 'أزرق', 'كحلي', 'سماوي', 'تركوازي', 'أخضر', 'أصفر', 'ذهبي', 'برتقالي', 'أحمر', 'وردي', 'بنفسجي', 'ليلكي', 'بني', 'بيج'];
 function colLab(c) {
@@ -48,16 +46,17 @@ function colNear(rgb) {
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
 }
 let CCS = null, COLC = [];
-function colCamStop() { if (CCS) { CCS.getTracks().forEach(t => t.stop()); CCS = null; } const o = $('colcam'); if (o) o.remove(); }
+function colCamStop() { if (CCS) { CCS.getTracks().forEach(t => t.stop()); CCS = null; } const o = $('colcam'); if (o) o.remove(); if (typeof ovSyncInert == 'function') ovSyncInert(); }
 HK.hide.push(colCamStop);
 function colCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('الكاميرا غير متاحة في هذا المتصفح');
   colCamStop();
-  const o = document.createElement('div'); o.id = 'colcam'; o.className = 'colcam';
+  const o = document.createElement('div'); o.id = 'colcam'; o.className = 'colcam'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'التقاط اللون');
   o.innerHTML = `<div class="cc-box"><video id="colv" autoplay playsinline muted></video><div class="cc-aim"></div></div>`
     + `<div class="cc-res" id="colres"><p class="m">ضع لون الهاتف أو الغطاء داخل المربع، ثم اضغط «التقاط اللون». تجنّب انعكاس الضوء.</p></div>`
     + `<div class="cc-acts"><button type="button" class="btn s" onclick="colCamStop()">إغلاق</button><button type="button" class="btn" onclick="colShot()">التقاط اللون</button></div>`;
   document.body.appendChild(o);
+  if (typeof ovSyncInert == 'function') ovSyncInert();
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => {
     if (!$('colcam')) { s.getTracks().forEach(t => t.stop()); return; }
     CCS = s; $('colv').srcObject = s;

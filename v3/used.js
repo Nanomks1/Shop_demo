@@ -253,7 +253,7 @@ function usEd(id) { const u = S.used.find(x => x.id == id); if (!u) return; if (
 function usDel(id) {
   const u = S.used.find(x => x.id == id); if (!u) return;
   if (!can('del')) return toast('الحذف للمدير فقط');
-  sure('حذف «شراء ' + u.dev + '» ؟' + (u.repOf ? ' (سيُعاد الهاتف المباع في الروپريز إلى المخزون)' : '')).then(y => {
+  sure('حذف «شراء ' + u.dev + '» ؟' + (u.repOf ? ' (سيُعاد الهاتف المباع في الروپريز إلى المخزون)' : ''), 'حذف').then(y => {
     if (!y) return;
     const i = S.used.findIndex(x => x.id == id); if (i < 0) return;
     const o = S.used.splice(i, 1)[0], t = { id: uid(), coll: 'used', obj: o, label: 'شراء ' + o.dev, t: Date.now() };
@@ -366,7 +366,7 @@ VW.usd = () => ({
 /* ---------- تصدير السجل (CSV بلا صور) ---------- */
 function usExp() {
   if (!usFull()) return toast('التصدير للمصرّح لهم فقط');
-  $('sh').innerHTML = `<div class="bar"></div><h3>تصدير سجل شراء المستعمل</h3><p class="m">ملف CSV بدون الصور، يحوي بيانات البائعين غير مشفّرة: احفظه في مكان آمن.</p><div class="sub">${[[1, 'اليوم'], [7, '7 أيام'], [30, '30 يوماً'], [0, 'الكل']].map(([d, l]) => `<button class="btn s" onclick="usExpGo(${d})">${l}</button>`).join('')}</div><div class="acts"><button class="btn s" onclick="finish(null)">إغلاق</button></div>`;
+  $('sh').innerHTML = `<div class="bar"></div><h3>تصدير سجل شراء المستعمل</h3><p class="m">ملف CSV بدون الصور، يحوي بيانات البائعين غير مشفّرة: احفظه في مكان آمن.</p><div class="sub">${[[1, 'اليوم'], [7, '7 أيام'], [30, '30 يوماً'], [0, 'الكل']].map(([d, l]) => `<button class="btn s" onclick="usExpGo(${d})">${l}</button>`).join('')}</div><div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button></div>`;
   sheetOpen(() => { });
 }
 function usExpGo(d) {

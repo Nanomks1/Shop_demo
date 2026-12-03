@@ -35,7 +35,7 @@ function memBadge(ram, cap) {
 const IC={home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',tool:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',sl:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',back:'<path d="M5 12h14M12 5l7 7-7 7"/>'};
 Object.assign(IC,{lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/>',mobile:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',box:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1.73-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1.73 1.73z"/><path d="M12 22V12M3.3 7l8.7 5 8.7-5"/>',plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',check:'<path d="M20 6 9 17l-5-5"/>',bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',chat:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>',send:'<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>'});
 Object.assign(IC,{search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'});
-const ic = n => (typeof CI != 'undefined' && CI[n]) ? `<svg class="ic ci" viewBox="0 0 24 24" aria-hidden="true"${typeof CIH != 'undefined' && CIH[n] ? ` style="--hue:${CIH[n]}"` : ''}>${CI[n]}</svg>` : `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+const ic = n => (typeof CI != 'undefined' && CI[n]) ? `<svg class="ic ci" viewBox="0 0 24 24" aria-hidden="true"${typeof CIH != 'undefined' && CIH[n] ? ` style="--hue:${CIH[n]}"` : ''}>${CI[n]}</svg>` : `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const I = n => ic(n).replace('class="ic', 'class="ic s');
 /* ---------- أيقونات SVG إضافية حديثة (بدون إيموجي) ---------- */
 Object.assign(IC, {
@@ -130,7 +130,7 @@ ST.len = (stRaw() || '').length;   // حجم آخر نسخة محفوظة (حر�
 const shopName = () => (S && S.cfg && S.cfg.shop && String(S.cfg.shop).trim()) || 'المحل';
 const offDays = () => (S && S.cfg && Array.isArray(S.cfg.offDays)) ? S.cfg.offDays : ((S && S.cfg && S.cfg.rc && Array.isArray(S.cfg.rc.nd)) ? S.cfg.rc.nd : []);
 const isOffDay = (d = new Date()) => offDays().includes(d.getDay());
-let V = { v: 'home' }, Q = '', QP = 0, SH = false, SHR = null, ARM = 0, TT;
+let V = { v: 'home' }, Q = '', QP = 0, SH = false, SHR = null, ARM = 0, TT, TTM = 6000, SH_PREV = null;
 /* ---------- مخازن IndexedDB (الصور + النسخة التلقائية) ---------- */
 function kvStore(db, store) {
   let p = null;
@@ -262,27 +262,29 @@ function toast(msg, undo, ms) {
   t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button id="tu">تراجع</button>' : '');
   t.hidden = false; t.style.transform = ''; t.style.opacity = '';
   if (undo) $('tu').onclick = () => { undo(); save(); render(); t.hidden = true; };
-  clearTimeout(TT); TT = setTimeout(() => t.hidden = true, ms || 6000);
+  TTM = ms || 6000; clearTimeout(TT); TT = setTimeout(() => t.hidden = true, TTM);
 }
-/* سحب الإشعار (يمنى/يسرى/لأسفل) لإزالته؛ الضغطة العادية على «تراجع» تبقى كما هي */
+/* سحب الإشعار (يمنى/يسرى/لأسفل) لإزالته + إيقاف المؤقت أثناء اللمس أو التركيز على «تراجع» */
 (function () {
   const t = $('ts'); if (!t) return;
   let x0 = 0, y0 = 0, id = null, mv = 0, dx = 0, dy = 0;
-  t.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; id = e.pointerId; mv = 0; dx = dy = 0; });
+  t.addEventListener('pointerdown', e => { clearTimeout(TT); x0 = e.clientX; y0 = e.clientY; id = e.pointerId; mv = 0; dx = dy = 0; });
   t.addEventListener('pointermove', e => {
     if (e.pointerId !== id) return;
     dx = e.clientX - x0; dy = e.clientY - y0;
-    if (!mv) { if (Math.hypot(dx, dy) < 8) return; mv = 1; clearTimeout(TT); try { t.setPointerCapture(id); } catch (_) { } }
+    if (!mv) { if (Math.hypot(dx, dy) < 8) return; mv = 1; try { t.setPointerCapture(id); } catch (_) { } }
     t.style.transform = `translate(${dx}px,${Math.max(0, dy)}px)`; t.style.opacity = Math.max(.25, 1 - Math.abs(dx) / 260);
   });
   const end = e => {
     if (e.pointerId !== id) return; id = null;
-    if (!mv) return;
+    if (!mv) { if (!t.hidden) TT = setTimeout(() => t.hidden = true, Math.min(TTM, 4000)); return; }
     if (Math.abs(dx) > 70 || dy > 40) { t.hidden = true; t.style.transform = ''; t.style.opacity = ''; }
-    else { t.style.transform = ''; t.style.opacity = ''; TT = setTimeout(() => t.hidden = true, 3000); }
+    else { t.style.transform = ''; t.style.opacity = ''; TT = setTimeout(() => t.hidden = true, 4000); }
     setTimeout(() => mv = 0, 0);
   };
   t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
+  t.addEventListener('focusin', () => clearTimeout(TT));
+  t.addEventListener('focusout', () => { if (!t.hidden) TT = setTimeout(() => t.hidden = true, 4000); });
   t.addEventListener('click', e => { if (mv) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 /* ---------- التنقل وزر الرجوع ---------- */
@@ -305,15 +307,28 @@ addEventListener('popstate', e => {
   V = s.V || { v: 'home' }; Q = ''; QP = 0; render();
 });
 function startHistory() { history.replaceState({ root: 1 }, ''); history.pushState({ V }, ''); }
-/* ---------- النافذة السفلية ---------- */
-function sheetOpen(res) { SH = true; SHR = { res, val: null }; $('ov').hidden = false; history.pushState({ V, sh: 1 }, ''); SHD = 0; SHE = draftIsNew(draftFields()); draftRestore(); }
+/* ---------- النافذة السفلية وحجب الخلفية (inert) ---------- */
+function ovSyncInert() {
+  const lock = !!($('lk') || $('lg')), cam = !!$('colcam'), open = !!SH;
+  [document.querySelector('header'), $('m'), $('nv'), $('fab')].forEach(el => { if (el) el.inert = lock || cam || open; });
+  const ov = $('ov'); if (ov) ov.inert = lock || cam;
+}
+function sheetOpen(res) {
+  SH_PREV = document.activeElement;
+  SH = true; SHR = { res, val: null }; $('ov').hidden = false; ovSyncInert();
+  history.pushState({ V, sh: 1 }, ''); SHD = 0; SHE = draftIsNew(draftFields()); draftRestore();
+  requestAnimationFrame(() => { const sh = $('sh'); if (SH && sh && !sh.contains(document.activeElement)) sh.focus({ preventScroll: true }); });
+}
 function hideSheet() {
   HK.hide.forEach(f => { try { f(); } catch (e) { } });
   sugClose(); clearTimeout(DRT);
-  $('ov').hidden = true; SH = false;
+  $('ov').hidden = true; SH = false; ovSyncInert();
+  const prev = SH_PREV; SH_PREV = null;
   const r = SHR; SHR = null; r && r.res(r.val);
+  if (prev && prev.isConnected && prev.offsetParent !== null) { try { prev.focus({ preventScroll: true }); } catch (e) { } }
 }
 const finish = v => { if (!SHR) return; SHR.val = v; draftClear(); history.back(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && SH && !$('lk') && !$('lg') && !$('colcam')) finish(null); });
 /* ---------- مسودة النافذة: ما كتبته لا يضيع إن أُغلقت النافذة بالخطأ أو انقطع التطبيق ---------- */
 let SHD = 0, SHE = 0, SHARM = 0, DRT = 0;   // SHD: كُتب شيء · SHE: فُتحت كإدخال جديد · SHARM: تنبيه الرجوع
 const DRK = 'shopDraft', DR_DEF = ['pcnt', 'cq', 'pa', 'rq', 'gd_f', 'r_war'];
@@ -381,9 +396,22 @@ document.addEventListener('focusout', e => { if (e.target.dataset && e.target.da
   const f = () => { r.style.setProperty('--vvh', vv.height + 'px'); r.style.setProperty('--vvt', vv.offsetTop + 'px'); };
   vv.addEventListener('resize', f); vv.addEventListener('scroll', f); f();
 })();
+/* ---------- قياس ارتفاع الترويسة والشريط السفلي تلقائياً عند تغيّر الحجم ---------- */
+(() => {
+  if (typeof ResizeObserver == 'undefined') return;
+  const de = document.documentElement, up = () => {
+    const hd = document.querySelector('header'), nv = $('nv');
+    if (hd) de.style.setProperty('--hd-h', hd.offsetHeight + 'px');
+    if (nv) de.style.setProperty('--nav-h', nv.offsetHeight + 'px');
+  };
+  const ro = new ResizeObserver(up);
+  const hd = document.querySelector('header'), nv = $('nv');
+  if (hd) ro.observe(hd); if (nv) ro.observe(nv);
+  up();
+})();
 /* ---------- لوحة الأرقام (مع التبديل إلى لوحة الحروف) ---------- */
 function pinPadHtml (id, ph = 'أدخل الرمز', onEnter = '') {
-  return `<div class="pin-wrap" id="${id}_wrap"><input id="${id}" type="hidden" value="" autocomplete="off" ${onEnter ? `onkeydown="if(event.key==='Enter')${onEnter}"` : ''}><div id="${id}_pad"><div id="${id}_dots" class="pin-dots" data-ph="${esc(ph)}"><span class="pin-ph">${esc(ph)}</span></div><div class="pin-grid">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="pkb" onclick="pkTap('${id}','${n}')">${n}</button>`).join('')}<button type="button" class="pkb fn" onclick="pkTap('${id}','C')">مسح</button><button type="button" class="pkb" onclick="pkTap('${id}','0')">0</button><button type="button" class="pkb fn" onclick="pkTap('${id}','B')">⌫</button></div></div><button type="button" id="${id}_sw" class="pin-sw" onclick="pkMode('${id}')">${I('keyboard')} الرمز فيه حروف؟ اضغط هنا للكتابة</button></div>`;
+  return `<div class="pin-wrap" id="${id}_wrap"><input id="${id}" type="hidden" value="" autocomplete="off" ${onEnter ? `onkeydown="if(event.key==='Enter')${onEnter}"` : ''}><div id="${id}_pad"><div id="${id}_dots" class="pin-dots" data-ph="${esc(ph)}"><span class="pin-ph">${esc(ph)}</span></div><div class="pin-grid">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="pkb" onclick="pkTap('${id}','${n}')">${n}</button>`).join('')}<button type="button" class="pkb fn" onclick="pkTap('${id}','C')">مسح</button><button type="button" class="pkb" onclick="pkTap('${id}','0')">0</button><button type="button" class="pkb fn" aria-label="حذف رقم" onclick="pkTap('${id}','B')">⌫</button></div></div><button type="button" id="${id}_sw" class="pin-sw" onclick="pkMode('${id}')">${I('keyboard')} الرمز فيه حروف؟ اضغط هنا للكتابة</button></div>`;
 }
 function pkTap(id, k) {
   const el = $(id); if (!el) return;
@@ -451,7 +479,7 @@ function commit(label, fn) {
 }
 function del(coll, id, label) {
   if (!can('del')) return toast('الحذف للمدير فقط');
-  sure('حذف «' + label + '» ؟').then(y => {
+  sure('حذف «' + label + '» ؟', 'حذف').then(y => {
     if (!y) return;
     const i = S[coll].findIndex(x => x.id == id); if (i < 0) return;
     const o = S[coll].splice(i, 1)[0], t = { id: uid(), coll, obj: o, label, t: Date.now() };
@@ -478,36 +506,157 @@ function restore(id, fromUndo) {
 }
 const row = (l, fn, sub) => `<button class="card row2 st-row" onclick="${fn}"><b class="st-lbl">${esc(l)}</b>${sub !== undefined && sub !== '' ? `<span class="m st-val">${esc(sub)}</span>` : ''}<span class="st-arr">${ic('back')}</span></button>`;
 const swRow = (l, fn, on, sub) => `<button type="button" class="card row2 st-row" role="switch" aria-checked="${on ? 'true' : 'false'}" onclick="${fn}"><div class="f1"><b>${esc(l)}</b>${sub ? `<div class="m">${esc(sub)}</div>` : ''}</div><span class="sw-tog ${on ? 'on' : ''}"><i></i></span></button>`;
-/* ---------- المظهر: 4 ثيمات متقنة + الخط + تدريج دقيق لحجم الخط (0.5px) وحجم العرض (2.5%) ---------- */
+/* ---------- المظهر: 4 ثيمات متقنة + لون الثيم (8 ألوان + مخصص OKLCH) + الخط + تدريج الخط والعرض ---------- */
 const TH_OLD = { a: 'b-a', l: 'b-l', d: 'b-d', g: 'g-l', v: 'v-d', w: 'o-l' }, FS_OLD = { 22: 20.5, 24: 21 }, DS_OLD = { 88: 90, 94: 95, 108: 107.5, 116: 110 };
 const TH_L = ['warm', 'light'], TH_D = ['lcd', 'amoled'], TH_FNS = ['ibm', 'rubik', 'baloo', 'sys'];
 const DS_VALS = [90, 92.5, 95, 97.5, 100, 102.5, 105, 107.5, 110];
+const TH_ACS = ['v1', 'v2', 'v3', 'v4', 'c1', 'c2', 'c3', 'c4'];
+const TH_AC_META = {
+  v1: ['زمردي', '#0d7a5f', '#4cb08c'], v2: ['أزرق ملكي', '#1d5bd6', '#6096e8'],
+  v3: ['بترولي', '#0b7285', '#4eb4c7'], v4: ['فحمي رسمي', '#1e293b', '#b0bccb'],
+  c1: ['مريمي هادئ', '#2e6b56', '#5fa88c'], c2: ['فولاذي هادئ', '#345b87', '#6f9bd3'],
+  c3: ['أردوازي', '#475569', '#8b9bb0'], c4: ['زيتوني هادئ', '#4a5d32', '#87a069']
+};
+const TH_DEF_HEX = { warm: '#0d7a5f', light: '#1d5bd6', lcd: '#5fa88c', amoled: '#6f9bd3' };
+const thAcNorm = v => { const s = String(v || '').trim().toLowerCase(); return TH_ACS.includes(s) || /^#[0-9a-f]{6}$/.test(s) ? s : '0'; };
+const thAcName = ac => !ac || ac == '0' ? '' : (TH_AC_META[ac] ? TH_AC_META[ac][0] : 'مخصص');
+const thDark = c => { let dk = c.md == 'd'; if (c.md == 'a') { try { dk = matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { } } return dk; };
+const thAcCurHex = c => {
+  if (c.ac && c.ac.startsWith('#')) return c.ac;
+  const dk = thDark(c);
+  if (TH_AC_META[c.ac]) return TH_AC_META[c.ac][dk ? 2 : 1];
+  return TH_DEF_HEX[dk ? c.dt : c.lt] || '#0d7a5f';
+};
+let _thAcC = { k: '', v: null };
+function thOklch(hex, dark) {
+  const key = hex + '|' + (dark ? 1 : 0);
+  if (_thAcC.k === key && _thAcC.v) return _thAcC.v;
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const lin = u => (u /= 255) <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4);
+  const srgb = u => { u = Math.min(1, Math.max(0, u)); return Math.round(255 * (u <= 0.0031308 ? 12.92 * u : 1.055 * Math.pow(u, 1 / 2.4) - 0.055)); };
+  const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const cr = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const mix = (fg, bg, a) => fg.map((v, i) => Math.round(v * a + bg[i] * (1 - a)));
+  const hx = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  const rl = lin(rgb[0]), gl = lin(rgb[1]), bl = lin(rgb[2]);
+  const l0 = Math.cbrt(0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl);
+  const m0 = Math.cbrt(0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl);
+  const s0 = Math.cbrt(0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl);
+  const Lin = 0.2104542553 * l0 + 0.7936177850 * m0 - 0.0040720468 * s0;
+  const Ain = 1.9779984951 * l0 - 2.4285922050 * m0 + 0.4505937099 * s0;
+  const Bin = 0.0259040371 * l0 + 0.7827717662 * m0 - 0.8086757660 * s0;
+  let C = Math.hypot(Ain, Bin), H = C < 0.005 ? 0 : (Math.atan2(Bin, Ain) * 180 / Math.PI + 360) % 360;
+  if (C < 0.005) C = 0;
+  const ok2lin = (L, c, h) => {
+    const rd = h * Math.PI / 180, a = c * Math.cos(rd), b = c * Math.sin(rd);
+    const l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    const l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  };
+  const fit = (L, cMax) => {
+    if (cMax <= 0) return ok2lin(L, 0, 0).map(srgb);
+    let lo = 0, hi = cMax, res = ok2lin(L, 0, H);
+    for (let k = 0; k < 14; k++) {
+      const mid = (lo + hi) / 2, o = ok2lin(L, mid, H);
+      if (o[0] >= -1e-4 && o[0] <= 1.0001 && o[1] >= -1e-4 && o[1] <= 1.0001 && o[2] >= -1e-4 && o[2] <= 1.0001) { lo = mid; res = o; }
+      else hi = mid;
+    }
+    return res.map(srgb);
+  };
+  let pRgb, ptRgb, onpHex, abStr;
+  if (!dark) {
+    const cT = C === 0 ? 0 : Math.min(C, 0.22);
+    let Lp = Math.min(Math.max(Lin, 0.24), 0.65);
+    pRgb = fit(Lp, cT);
+    if (cr(lum(pRgb), 1) < 4.7) {
+      let lo = 0.20, hi = Lp;
+      for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, r = fit(m, cT); if (cr(lum(r), 1) >= 4.7) { lo = m; pRgb = r; } else hi = m; }
+      Lp = lo;
+    }
+    const abBg = lum(mix(pRgb, [237, 232, 221], 0.13));
+    let Lpt = Math.min(Lp, 0.50);
+    ptRgb = fit(Lpt, cT);
+    if (cr(lum(ptRgb), abBg) < 4.7) {
+      let lo = 0.18, hi = Lpt;
+      for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, r = fit(m, cT); if (cr(lum(r), abBg) >= 4.7) { lo = m; ptRgb = r; } else hi = m; }
+    }
+    onpHex = '#ffffff';
+    abStr = `rgba(${pRgb[0]},${pRgb[1]},${pRgb[2]},.13)`;
+  } else {
+    const cD = C === 0 ? 0 : Math.min(C, 0.135);
+    const onpRgb = C === 0 ? [15, 23, 42] : fit(0.20, Math.min(C, 0.025));
+    const Lonp = lum(onpRgb), Lc = lum([27, 29, 31]);
+    let Lp = Math.min(Math.max(Lin, 0.65), 0.78);
+    pRgb = fit(Lp, cD);
+    if (cr(lum(pRgb), Lonp) < 5.2 || cr(lum(pRgb), Lc) < 4.8) {
+      let lo = Lp, hi = 0.88;
+      for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, r = fit(m, cD); if (cr(lum(r), Lonp) >= 5.2 && cr(lum(r), Lc) >= 4.8) { hi = m; pRgb = r; } else lo = m; }
+      Lp = hi;
+    }
+    const abBg = lum(mix(pRgb, [27, 29, 31], 0.16));
+    let Lpt = Math.min(Lp + 0.09, 0.86);
+    ptRgb = fit(Lpt, cD);
+    if (cr(lum(ptRgb), abBg) < 5.2) {
+      let lo = Lpt, hi = 0.93;
+      for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, r = fit(m, cD); if (cr(lum(r), abBg) >= 5.2) { hi = m; ptRgb = r; } else lo = m; }
+    }
+    onpHex = hx(onpRgb);
+    abStr = `rgba(${pRgb[0]},${pRgb[1]},${pRgb[2]},.16)`;
+  }
+  const out = { p: hx(pRgb), pt: hx(ptRgb), ab: abStr, onp: onpHex };
+  _thAcC = { k: key, v: out };
+  return out;
+}
+function thAcApply(de, ac, dark) {
+  const norm = thAcNorm(ac), clr = () => ['--p', '--pt', '--ab', '--onp', '--ac-sw'].forEach(k => de.style.removeProperty(k));
+  if (norm === '0') { delete de.dataset.ac; clr(); return; }
+  if (!norm.startsWith('#')) { de.dataset.ac = norm; clr(); return; }
+  delete de.dataset.ac;
+  const v = thOklch(norm, dark);
+  de.style.setProperty('--p', v.p);
+  de.style.setProperty('--pt', v.pt);
+  de.style.setProperty('--ab', v.ab);
+  de.style.setProperty('--onp', v.onp);
+  de.style.setProperty('--ac-sw', norm);
+}
+function thPvAc(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return;
+  const de = document.documentElement;
+  thAcApply(de, hex, thDark(thCfg()));
+  const b = $('ac_cust_btn');
+  if (b) { document.querySelectorAll('#m .ac-btn.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+}
 function thCfg() {
   const raw = String(TH_OLD[S.cfg.th] || S.cfg.th || '');
   if (raw.includes(':')) {
-    const [md, lt, fn, dt, , rawDs] = raw.split(':'), ds = DS_OLD[+rawDs] || +rawDs;
+    const [md, lt, fn, dt, rawAc, rawDs] = raw.split(':'), ds = DS_OLD[+rawDs] || +rawDs;
     return {
       md: ['a', 'l', 'd'].includes(md) ? md : 'a',
       lt: lt === 'light' ? 'light' : 'warm',
       fn: TH_FNS.includes(fn) ? fn : 'ibm',
       dt: dt === 'amoled' ? 'amoled' : 'lcd',
+      ac: thAcNorm(rawAc),
       ds: DS_VALS.includes(ds) ? ds : 100
     };
   }
   const p = raw.split('-'), md = ['a', 'l', 'd'].includes(p[1]) ? p[1] : 'a';
-  return { md, lt: 'warm', fn: 'ibm', dt: 'lcd', ds: 100 };
+  return { md, lt: 'warm', fn: 'ibm', dt: 'lcd', ac: '0', ds: 100 };
 }
 function thSet(patch) {
+  const de = document.documentElement;
+  de.classList.add('notrans');
+  void de.offsetHeight;
   const c = { ...thCfg(), ...patch };
-  upd(() => { S.cfg.th = [c.md, c.lt, c.fn, c.dt, '0', c.ds].join(':'); });
+  c.ac = thAcNorm(c.ac);
+  upd(() => { S.cfg.th = [c.md, c.lt, c.fn, c.dt, c.ac, c.ds].join(':'); });
+  requestAnimationFrame(() => requestAnimationFrame(() => de.classList.remove('notrans')));
 }
 function thGet() {
   const c = thCfg();
   return [c.md == 'd' ? c.dt : c.lt, c.md];
 }
 function thApply(de) {
-  const c = thCfg(); let dark = c.md == 'd';
-  if (c.md == 'a') { try { dark = matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { } }
+  const c = thCfg(), dark = thDark(c);
   const fs = FS_OLD[S.cfg.fs] || +S.cfg.fs || 18;
   const vis = fs * (c.ds / 100);
   de.dataset.md = dark ? 'd' : 'l';
@@ -515,7 +664,7 @@ function thApply(de) {
   de.dataset.fn = c.fn;
   de.dataset.nc = S.cfg.nc === 0 ? '0' : '1';
   de.dataset.sic = S.cfg.sic === 0 ? '0' : '1';
-  delete de.dataset.ac;
+  thAcApply(de, c.ac, dark);
   de.dataset.ics = 'float';
   de.dataset.ds = vis >= 19.8 ? 'lg' : vis <= 16.2 ? 'sm' : 'md';
   de.style.setProperty('--fs', fs + 'px');

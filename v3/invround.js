@@ -157,7 +157,7 @@ HK.render.push(() => {
 function jlCompactRow(i) {
   const t = cfTime(i), today = jlIsToday(t);
   const dBadge = today ? '<span class="jl-ok">مؤكد اليوم ✓</span>' : (t ? `<bdi>${agoTxt(t)}</bdi>` : '<span class="rp-warn-inline">غير مؤكد</span>');
-  const ckBtn = fn => `<button class="rck ${today ? 'done' : ''}" title="${today ? 'مؤكد اليوم' : 'تأكيد كما هو'}" onclick="${fn}">${I('check')}</button>`;
+  const ckBtn = fn => `<button class="rck ${today ? 'done' : ''}" aria-label="${today ? 'مؤكد اليوم' : 'تأكيد كما هو'}" title="${today ? 'مؤكد اليوم' : 'تأكيد كما هو'}" onclick="${fn}">${I('check')}</button>`;
   if (i._jl == 'ag') {
     const d = i.d, e = encodeURIComponent(d.id);
     const sub = d.tot !== null ? `المجموع <bdi class="ltr">${d.est ? '≈' : ''}${d.tot}</bdi>` : esc(ALB2[d.st]);

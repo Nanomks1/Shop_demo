@@ -108,7 +108,7 @@ function RST(f) {
   const r = new FileReader();
   r.onload = async () => {
     let d;
-    try { d = JSON.parse(r.result); if (!d.users) throw 0; } catch (e) { return toast('ملف غير صالح'); }
+    try { d = JSON.parse(r.result); if (!d.users) throw 0; } catch (e) { return toast('الملف ليس نسخة احتياطية صالحة — اختر ملف .json محفوظاً من التطبيق'); }
     let w = '';
     try {
       const lt = await AUTOBK.get('latest'), fa = d._at || f.lastModified || 0, la = (lt && lt.at) || 0, nc = bkSize(S);

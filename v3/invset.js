@@ -252,7 +252,7 @@ window.tgDel = (g, i) => {
   const cnt = tgCount(g, val), others = S.tags[g].filter((_, idx) => idx !== i);
   if (g == 'glass' && !others.length) return toast('لا يمكن حذف آخر نوع زجاج');
   if (!cnt) {
-    sure('حذف الوسم «' + val + '» ؟ (غير مستعمل في أي قطعة)').then(y => {
+    sure('حذف الوسم «' + val + '» ؟ (غير مستعمل في أي قطعة)', 'حذف').then(y => {
       if (y) commit('تم حذف الوسم', () => { S.tags[g].splice(i, 1); tgReplace(g, val, ''); });
     });
     return;
@@ -278,8 +278,8 @@ VW.st_tg = () => {
     h: (ed ? `<p class="m">اضغط على الاسم لتعديله في كل القطع، أو × لحذفه/دمجه.${isCol ? ' واضغط الدائرة الملوّنة لتخصيص لونها في البطاقات.' : ''}</p>` : '<p class="m">التعديل للمدير فقط.</p>')
       + `<div>${(S.tags[g] || []).map((t, i) => {
         const c = tgCount(g, t);
-        const dot = isCol ? `<button type="button" class="tg-dot" style="background:${csBg(t)}" ${ed ? `onclick="colHexEd(${i})"` : 'disabled'} title="لون الدائرة"></button>` : '';
-        return `<span class="tag">${dot}${ed ? `<span onclick="tgRen('${g}',${i})">${esc(t)}</span>` : esc(t)}${c ? `<small class="m" style="font-size:var(--t-xs)">(${c})</small>` : ''}${ed ? `<b onclick="tgDel('${g}',${i})" style="padding-inline-start:4px">×</b>` : ''}</span>`;
+        const dot = isCol ? `<button type="button" class="tg-dot" style="background:${csBg(t)}" ${ed ? `onclick="colHexEd(${i})"` : 'disabled'} aria-label="تخصيص لون الدائرة لـ ${esc(t)}" title="لون الدائرة"></button>` : '';
+        return `<span class="tag">${dot}${ed ? `<button type="button" class="tg-ren" onclick="tgRen('${g}',${i})">${esc(t)}</button>` : esc(t)}${c ? `<small class="m tg-cnt">(${c})</small>` : ''}${ed ? `<button type="button" class="tg-x" aria-label="حذف وسم ${esc(t)}" onclick="tgDel('${g}',${i})">×</button>` : ''}</span>`;
       }).join('')}</div>`
       + (ed ? `<button class="btn" onclick="tgAdd('${g}')">+ إضافة</button>` : '')
   };

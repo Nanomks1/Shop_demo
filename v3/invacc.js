@@ -342,7 +342,7 @@ function agDel(e) {
   if (!can('del')) return toast('الحذف للمدير فقط');
   const d = agD(e); if (!d) return;
   const msg = d.mem.length ? `حذف مجموعة «${d.title}» مع ${d.mem.length} عناصر تابعة لها؟` : `حذف مجموعة «${d.title}» ؟`;
-  sure(msg).then(y => {
+  sure(msg, 'حذف').then(y => {
     if (!y) return;
     commit('تم حذف المجموعة', () => {
       S.ag = S.ag.filter(x => x.id != d.id);

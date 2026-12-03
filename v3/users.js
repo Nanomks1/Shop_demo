@@ -145,6 +145,7 @@ function lgUTry() {
       lkStore();
       upd(() => { S.me = u.name; });
       const el = $('lg'); if (el) el.remove();
+      if (typeof ovSyncInert == 'function') ovSyncInert();
     } else tryFail(tk, m, 'lgup', 'رمز خاطئ');
   } else if (p && p.value && (hv(p.value, u.pin) || hv(p.value, S.pin))) { TRIES[tk] = null; usLgEmp = ''; lgEmpDone(u.name); }
   else tryFail(tk, m, 'lgup', 'الرمز خاطئ، حاول مرة أخرى');
@@ -161,7 +162,9 @@ function lgShow() {
   closeOverlaysForLock();
   admSet(false);
   usLgEmp = '';
-  document.body.insertAdjacentHTML('beforeend', `<div id="lg" class="lockscr"><div class="lockbox">${lgBoxHtml()}</div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="lg" class="lockscr" role="dialog" aria-modal="true" aria-label="تسجيل الدخول" tabindex="-1"><div class="lockbox">${lgBoxHtml()}</div></div>`);
+  if (typeof ovSyncInert == 'function') ovSyncInert();
+  const el = $('lg'); if (el) el.focus({ preventScroll: true });
 }
 function lgBack() {
   usLgEmp = '';
@@ -174,6 +177,7 @@ function lgEmpDone(name) {
   lkStore();
   upd(() => { S.me = name; });
   const el = $('lg'); if (el) el.remove();
+  if (typeof ovSyncInert == 'function') ovSyncInert();
 }
 function lgEmp(i) {
   const u = S.users.filter(x => !x.admin)[i]; if (!u) return;
@@ -199,6 +203,7 @@ function lgAdm() {
     lkStore();
     const n = $('lga').value; upd(() => { S.me = n; });
     const el = $('lg'); if (el) el.remove();
+    if (typeof ovSyncInert == 'function') ovSyncInert();
   } else tryFail('lg', m, 'lgp', 'رمز خاطئ');
 }
 let lkSel = '';   // الاسم المختار في شاشة القفل
@@ -213,6 +218,7 @@ function lkEnter(name) {   // دخول المستخدم المختار بعد ن
   const u = S.users.find(x => x.name == name);
   admSet(!!(u && u.admin));
   const el = $('lk'); if (el) el.remove();
+  if (typeof ovSyncInert == 'function') ovSyncInert();
   LAST = Date.now(); lkStore();
   if (name != S.me) upd(() => { S.me = name; });
 }
@@ -226,7 +232,9 @@ function lkShow() {
   if ($('lk')) return;
   closeOverlaysForLock();
   const me = lkMe(); lkSel = me && (me.admin || me.pin) ? me.name : '';
-  document.body.insertAdjacentHTML('beforeend', `<div id="lk" class="lockscr"><div class="lockbox">${lkBoxHtml()}</div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="lk" class="lockscr" role="dialog" aria-modal="true" aria-label="التطبيق مقفل" tabindex="-1"><div class="lockbox">${lkBoxHtml()}</div></div>`);
+  if (typeof ovSyncInert == 'function') ovSyncInert();
+  const el = $('lk'); if (el) el.focus({ preventScroll: true });
 }
 function lkTry() {
   const m = $('lkm'), el = $('lki');

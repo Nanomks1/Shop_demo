@@ -101,7 +101,7 @@ function phGCard(g) {
   const totB = g.items.length > 1 ? `<span class="tot-b">المجموع <b>${g.cnt}</b></span>` : '';
   const rsB = g.rs ? `<span class="rs">· محجوز ${g.rs}${g.rsOld ? ' ⚠' : ''}</span>` : '';
   const stpB = g.stp ? `<span class="phk c">متوقف</span>` : '';
-  const bar = sel ? `<div class="phsel"><span class="csd" style="background:${csBg(sel.color)};color:${csInk(sel.color)}"></span><b class="f1">${esc(sel.color || 'عام')}</b><button class="btn s sm sell" onclick="phC('${sel.id}',-1)">− بيع</button><span class="cn">${sel.cnt}</span><button class="btn sm" onclick="phC('${sel.id}',1)">+ إضافة</button><button class="tag" style="margin:0" onclick="phOpen('${sel.id}')">⋯</button></div>` : '';
+  const bar = sel ? `<div class="phsel"><span class="csd" style="background:${csBg(sel.color)};color:${csInk(sel.color)}"></span><b class="f1">${esc(sel.color || 'عام')}</b><button class="btn s sm sell" onclick="phC('${sel.id}',-1)">− بيع</button><span class="cn">${sel.cnt}</span><button class="btn sm" onclick="phC('${sel.id}',1)">+ إضافة</button><button class="tag" aria-label="خيارات اللون" onclick="phOpen('${sel.id}')">⋯</button></div>` : '';
   return cardH(
     `<div class="ph-top" onclick="phGO('${f0.id}')"><b class="ph-nm"><bdi>${esc(g.brand + ' ' + g.name)}</bdi></b><div class="ph-pr-wrap">${g.price ? prBadge(g.price) : ''}<span class="dotl" style="background:${DT[s]}"></span></div></div>`
     + `<div class="ph-bot">${mem || condB || totB || rsB || stpB ? `<div class="ph-specs" onclick="phGO('${f0.id}')">${mem}${condB}${stpB}${totB}${rsB}</div>` : ''}<div class="cs-sws">${phDots(g, cmp)}</div></div>`
@@ -171,7 +171,7 @@ function phCard(i) {
   const s = phSt(i), cmp = isCmp('phones') && V.v == 'sec';
   const fxParts = S.fields.filter(f => f.sec == 'phones').map(f => fxVal(i, f).length ? f.name + ': ' + fxVal(i, f).join('، ') : '').filter(Boolean);
   const t = [i.color, i.ram, i.cap, i.cond && i.cond != 'جديد' && i.cond, ...(cmp ? [] : fxParts)].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(' · ');
-  const rsBadge = rsQ(i) ? `<span class="rs"> · محجوز ${rsQ(i)}</span>` : '';
+  const rsBadge = rsQ(i) ? `<span class="rs">· محجوز ${rsQ(i)}</span>` : '';
   const extra = !cmp ? (i.note ? `<div class="cs-nt m">${esc(i.note)}</div>` : '') + (i.imei ? `<div class="cs-nt m">IMEI: <bdi>${esc(i.imei)}</bdi></div>` : '') : '';
   return cardH(`<div class="row2" style="gap:6px;flex-wrap:wrap"><span class="dotl" style="background:${DT[s]}"></span><div class="cmp-main" onclick="phOpen('${i.id}')"><b><bdi>${esc(i.brand + ' ' + i.name)}</bdi></b>${t || rsBadge ? `<div class="m">${t}${rsBadge}</div>` : ''}${extra}</div>${i.price ? prBadge(i.price) : ''}<div class="row2" style="gap:4px"><button class="btn s sm" onclick="phC('${i.id}',-1)">−</button><span class="cn">${i.cnt}</span><button class="btn sm" onclick="phC('${i.id}',1)">+</button></div></div>`, colOf(i), 'cmp');
 }

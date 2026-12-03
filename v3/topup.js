@@ -291,7 +291,7 @@
       + `<p class="m">المتوفر الآن: <b>${v == null ? 'غير مسجّل' : v + ' بطاقة (' + dm(v * n) + ')'}</b></p>`
       + `<button class="btn" onclick="finish('buy')">${I('plus')} تزويد بطاقات</button>`
       + `<button class="btn s del" onclick="finish('zero')">تصفير الفئة (نفد = 0)</button>`
-      + `<div class="acts"><button class="btn s" onclick="finish(null)">إغلاق</button></div>`;
+      + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button></div>`;
     sheetOpen(w => {
       if (w == 'buy') setTimeout(() => tpBuySheet(rid(op, 'c', n)), 380);
       else if (w == 'zero') window.tpZero(op, n);
@@ -683,7 +683,7 @@
         + row(LB.bo, "tpLim('bo')", dm(c.bo)) + row(LB.br, "tpLim('br')", dm(c.br))
         + '<h3>الفئات المتوفرة للبيع</h3>'
         + '<p class="m">الأزرق = يبيعها المحل. عطّل أي فئة لا تبيعونها لشركة معينة حتى لا توقف شارة التوازن.</p>'
-        + `<div class="card"><div>${cs.map(n => `<span class="tag on">${n} درهم${cs.length > 1 ? `<b onclick="tpCardDel(${n})">×</b>` : ''}</span>`).join('')}<button type="button" class="tag" onclick="tpCardAdd()">+ فئة جديدة</button></div>`
+        + `<div class="card"><div>${cs.map(n => `<span class="tag on">${n} درهم${cs.length > 1 ? `<button type="button" class="tg-x" aria-label="إزالة فئة ${n} درهم" onclick="tpCardDel(${n})">×</button>` : ''}</span>`).join('')}<button type="button" class="tag" onclick="tpCardAdd()">+ فئة جديدة</button></div>`
         + `<div class="tp-op-grid">${OPS.map(op => `<div class="tp-op-row"><b class="tp-op" data-op="${op}">${op}</b><div class="tp-op-chips">${cs.map(n => `<button type="button" class="tag ${cardOn(op, n) ? 'on' : ''}" onclick="tpCardTog('${op}',${n})">${n}</button>`).join('')}</div></div>`).join('')}</div></div>`
         + '<h3>حدود البطاقات (الأحمر عند 0 دائماً)</h3>'
         + cs.map(n => row('بطاقة ' + n + ' درهم — «قارب» عند ≤', "tpLim('cl" + n + "')", cardLim(n))).join('')

@@ -293,7 +293,7 @@ function glRm(gid) {
   const g = S.gg.find(x => x.id == gid);
   ask('حذف موديل من المجموعة', [{ k: 'm', l: 'الموديل', t: 'sel', o: g.models, v: g.models[0] }], 'حذف', true).then(v => {
     if (!v) return; if (!can('del')) return toast('الحذف للمدير فقط');
-    sure('حذف «' + v.m + '» ؟').then(y => {
+    sure('حذف «' + v.m + '» ؟', 'حذف').then(y => {
       if (!y) return;
       commit('تم حذف الموديل', () => {
         const oldItems = S.items.filter(i => i.sec == 'glass' && i.gid == gid).map(i => JSON.parse(JSON.stringify(i))), tyM = g.ty && g.ty[v.m], brM = g.br && g.br[v.m];

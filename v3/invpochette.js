@@ -72,7 +72,7 @@ VW.st_csx = () => ({
 VW.st_cst = () => ({
   t: 'أنواع البوشيط',
   h: '<p class="m">تظهر عند إضافة موديل جديد إن فُعّل «نوع البوشيط».</p><div>'
-    + csTypes().map((t, i) => `<span class="tag">${esc(t)}<b onclick="csTyDel(${i})">×</b></span>`).join('')
+    + csTypes().map((t, i) => `<span class="tag">${esc(t)}<button type="button" class="tg-x" aria-label="حذف نوع ${esc(t)}" onclick="csTyDel(${i})">×</button></span>`).join('')
     + '</div><button class="btn" onclick="csTyAdd()">+ إضافة نوع</button>'
 });
 function csTyAdd() {
@@ -195,7 +195,7 @@ function csCard(i) {
   const pr = i.price ? `<span class="cmp-pr">${esc(fmtPr(i.price))}</span>` : '';
   const nt = (i.need ? `<div class="cs-nt" style="color:${DT.r}">خاصنا: ${esc(i.need)}</div>` : '') + (i.rem ? `<div class="cs-nt m">باقي: ${esc(i.rem)}</div>` : '')
     + (i.cp && i.cp.length ? `<div class="cs-nt m">يناسب أيضاً: ${esc(i.cp.join('، '))}</div>` : '') + (csx('oc') && oc >= 2 ? `<div class="cs-nt m">نفد ${oc} مرات هذا الشهر</div>` : '');
-  const bar = sel ? `<div class="phsel"><span class="csd" style="background:${csBg(sel.c)};color:${csInk(sel.c)}"></span><b class="f1">${esc(sel.c || 'عام')}</b><button class="btn s sm sell" onclick="csC('${i.id}','${sel.id}',-1)">− بيع</button><span class="cn">${sel.n}</span><button class="btn sm" onclick="csC('${i.id}','${sel.id}',1)">+ إضافة</button><button class="tag" onclick="csVMenu('${i.id}','${sel.id}')">⋯</button></div>` : '';
+  const bar = sel ? `<div class="phsel"><span class="csd" style="background:${csBg(sel.c)};color:${csInk(sel.c)}"></span><b class="f1">${esc(sel.c || 'عام')}</b><button class="btn s sm sell" onclick="csC('${i.id}','${sel.id}',-1)">− بيع</button><span class="cn">${sel.n}</span><button class="btn sm" onclick="csC('${i.id}','${sel.id}',1)">+ إضافة</button><button class="tag" aria-label="خيارات اللون" onclick="csVMenu('${i.id}','${sel.id}')">⋯</button></div>` : '';
   return cardH(`<div class="row2" style="gap:8px;flex-wrap:wrap"><span class="dotl" style="background:${DT[s]}"></span><div class="cmp-main" onclick="csOpen('${i.id}')"><b>${esc(i.name)}</b>${i.ty ? ` <span class="phk c">${esc(i.ty)}</span>` : ''}${csMP(i) ? ' <span class="phk">متوقف</span>' : ''}${nt}</div>${pr}${csChipsHtml(i, cmp, 1)}</div>${bar}${cmp ? '' : fxShow(i)}`, colOf(i), 'cmp');
 }
 function csView() {
@@ -238,7 +238,7 @@ function csSheetR(id) {
   const i = find(id); if (!i) return;
   const V0 = csN(i).v || [], md = csx('md'), oc = csOcN(i);
   const rows = V0.map(x => `<div class="cs-vr">${csDot(x, csVSt(i, x), '')}<b>${esc(x.c || 'عام')}${csIsP(x) ? ' <small class="m">متوقف</small>' : ''}${x.mn && md == 2 ? ' ★' : ''}</b>`
-    + `<button class="btn s cs-sb" onclick="csS('${i.id}','${x.id}',-1)">−</button><span class="cn">${x.n}</span><button class="btn cs-sb" onclick="csS('${i.id}','${x.id}',1)">+</button><button class="tag" onclick="csVMenu('${i.id}','${x.id}')">⋯</button></div>`).join('')
+    + `<button class="btn s cs-sb" onclick="csS('${i.id}','${x.id}',-1)">−</button><span class="cn">${x.n}</span><button class="btn cs-sb" onclick="csS('${i.id}','${x.id}',1)">+</button><button class="tag" aria-label="خيارات اللون" onclick="csVMenu('${i.id}','${x.id}')">⋯</button></div>`).join('')
     || '<p class="m">لا توجد ألوان بعد: اضغط «+ لون».</p>';
   const lt = md == 1 ? `«قارب» عند مجموع ${csLim(i)} فأقل` : md == 2 ? `«قارب» عند ${csLim(i)} فأقل للألوان الأساسية ★ فقط${csHasMain(i) ? '' : ' (لم تُحدَّد: تُحسب كل الألوان)'}` : `«قارب» عند ${csLim(i)} فأقل لكل لون`;
   $('sh').innerHTML = `<div class="bar"></div><h3 data-cs="${i.id}">${esc(csNm(i))}</h3>`

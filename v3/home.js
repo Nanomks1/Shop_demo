@@ -107,7 +107,7 @@ VW.home = () => {
 const MG = [
   ['sec', 'أقسام المحل والمخزون', 'الهواتف، الأنتي كاس، البوشيط، الإكسسوارات، الصيانة، والتعبئة (تتزامن لكل الأجهزة)', 'grid'],
   ['work', 'العمل اليومي والبحث والرسائل', 'اسم المحل وأيام العطلة، التقرير، الجولة اليومية، قاموس البحث، وقوالب الواتساب (لكل الأجهزة)', 'sl'],
-  ['dev', 'هذا الجهاز (المظهر والقفل)', 'الثيم والخطوط وحجم العرض والزر العائم، والقفل التلقائي (لهذا الهاتف فقط)', 'palette'],
+  ['dev', 'هذا الجهاز (المظهر والقفل)', 'الثيم ولون الثيم والخطوط وحجم العرض والزر العائم، والقفل التلقائي (لهذا الهاتف فقط)', 'palette'],
   ['adm', 'الإدارة والأمان والبيانات', 'المستخدمون والصلاحيات، المزامنة، النسخ الاحتياطي، المحذوفات، والتشخيص', 'users']
 ];
 const ST_TOOLS = [
@@ -136,7 +136,7 @@ const STX = [
   ['ساعة تذكير التقرير', "go('st_rep')", 'التقرير اليومي', 'موعد تنبيه إرسال'],
   ['عنوان التقرير وعبارة الختام', "go('st_rep')", 'التقرير اليومي', 'توقيع'],
   ['ما يظهر في التقرير', "go('st_rep')", 'التقرير اليومي', 'أسعار طلبات ديون جولة'],
-  ['الثيم (فاتح / ليلي / AMOLED)', "go('st_look')", 'هذا الجهاز', 'لون داكن ليل نهار اموليد'],
+  ['الثيم ولون الثيم (فاتح / ليلي / AMOLED)', "go('st_look')", 'هذا الجهاز', 'لون داكن ليل نهار اموليد بارز هادئ مخصص'],
   ['حجم الخط وحجم العرض (تكبير العناصر)', "go('st_look')", 'هذا الجهاز', 'كبير صغير تكبير العناصر ازرار شاشة'],
   ['الزر العائم (+)', "go('st_look')", 'هذا الجهاز', 'أيقونة إضافة'],
   ['رأس مال التعبئة المرجعي', "go('st_tp')", 'التعبئة', 'راس مال صندوق توازن'],
@@ -187,9 +187,9 @@ VW.st_grp = () => {
   };
 };
 MORE.push(
-  { g: 'dev', o: 10, l: 'المظهر والعرض', d: 'الثيم (النهار والليل)، الخطوط، تدريج الخط والعرض، والزر العائم (لهذا الجهاز)', fn: "go('st_look')", n: () => {
-    const c = thCfg(), fs = FS_OLD[S.cfg.fs] || +S.cfg.fs || 18;
-    return ({ ibm: 'IBM Plex', rubik: 'Rubik', baloo: 'Baloo 2', sys: 'النظام' }[c.fn] || 'IBM Plex') + ' · ' + fs + 'px · ' + c.ds + '%';
+  { g: 'dev', o: 10, l: 'المظهر والعرض', d: 'الثيم (النهار والليل)، لون الثيم، الخطوط، تدريج الخط والعرض، والزر العائم (لهذا الجهاز)', fn: "go('st_look')", n: () => {
+    const c = thCfg(), fs = FS_OLD[S.cfg.fs] || +S.cfg.fs || 18, acN = thAcName(c.ac);
+    return ({ ibm: 'IBM Plex', rubik: 'Rubik', baloo: 'Baloo 2', sys: 'النظام' }[c.fn] || 'IBM Plex') + (acN ? ' · ' + acN : '') + ' · ' + fs + 'px · ' + c.ds + '%';
   } },
   { g: 'dev', o: 20, l: 'القفل التلقائي', d: 'يقفل التطبيق بعد مدة بلا استعمال أو عند الخروج منه (لهذا الجهاز)', fn: 'lkEd()', n: () => lkTxt(lkSecs()) },
   { g: 'adm', o: 5, l: 'المستخدمون والصلاحيات', d: 'إضافة موظفين وتعديل أسمائهم وتحديد صلاحياتهم', fn: "go('st_users')", ao: 1 },
@@ -198,15 +198,15 @@ MORE.push(
   { g: 'adm', o: 30, l: 'سلة المحذوفات', d: 'استرجاع ما حُذف مؤخراً (المدة من إعدادات التنظيف)', fn: "go('st_trash')", cn: 'trash', n: () => S.trash.length || '' },
   { g: 'work', o: 90, adv: 1, l: 'كل الوسوم (قائمة كاملة)', d: 'كل القوائم (ماركات، ألوان، سعات، أمانات...) في مكان واحد', fn: "go('st_tags')" }
 );
-/* ---------- المظهر: 4 ثيمات متقنة، 3 خطوط عربية، تدريج ناعم للخط (0.5px) والعرض (2.5%) مع معاينة حية ---------- */
+/* ---------- المظهر: 4 ثيمات متقنة، لون الثيم، 3 خطوط عربية، تدريج ناعم للخط (0.5px) والعرض (2.5%) مع معاينة حية ---------- */
 const THMD = [['a', 'تلقائي (يتبع الهاتف)'], ['l', 'نهاري دائماً'], ['d', 'ليلي دائماً']];
 const TH_LB_L = [
-  ['warm', 'نهاري هادئ (دافئ)', 'عاجي مريح للعين مع أخضر زمردي', '#0d7a5f'],
-  ['light', 'نهاري بارز (ناصع)', 'أبيض نقي عالي التباين مع أزرق رسمي', '#1d5bd6']
+  ['warm', 'نهاري هادئ (دافئ)', 'خلفية عاجية مريحة للعين (الافتراضي: زمردي)'],
+  ['light', 'نهاري بارز (ناصع)', 'خلفية بيضاء عالية التباين (الافتراضي: أزرق)']
 ];
 const TH_LB_D = [
-  ['lcd', 'ليلي شاشات LCD', 'رمادي فحمي هادئ قريب من الأسود مع أخضر مطفأ', '#5fa88c'],
-  ['amoled', 'ليلي AMOLED احترافي', 'أسود 100% لتوفير البطارية مع أزرق هادئ', '#6f9bd3']
+  ['lcd', 'ليلي شاشات LCD', 'خلفية فحمية هادئة (الافتراضي: مريمي)'],
+  ['amoled', 'ليلي AMOLED احترافي', 'خلفية سوداء 100% للبطارية (الافتراضي: فولاذي)']
 ];
 const TH_FN_OPTS = [
   ['ibm', 'IBM Plex Sans', 'متوازن ودقيق للأرقام والعربية'],
@@ -236,16 +236,23 @@ function szSliderHtml(title, sub, steps, curVal, onPick) {
 }
 VW.st_look = () => {
   const fabOn = S.cfg.fab !== 0, c = thCfg(), fs = FS_OLD[S.cfg.fs] || +S.cfg.fs || 18;
-  const miniPv = `<div class="card cmp pv-mini"><div class="ph-top"><b class="ph-nm"><bdi>Samsung A07</bdi></b><div class="ph-pr-wrap">${prBadge('1500')}<span class="dotl" style="background:${DT.y}"></span></div></div><div class="ph-bot"><div class="ph-specs">${memBadge('4GB', '64GB')}<span class="tot-b">المجموع <b>2</b></span></div><div class="cs-sws"><span class="csw"><span class="csd" style="background:#0a0a0a;color:#fff">1</span><small class="m">أسود</small></span><span class="csw"><span class="csd" style="background:#f8fafc;color:#111827">1</span><small class="m">أبيض</small></span></div></div></div>`;
+  const curHex = thAcCurHex(c), isCust = !!(c.ac && c.ac.startsWith('#'));
+  const acBtn = k => `<button type="button" class="ac-btn ${c.ac == k ? 'on' : ''}" onclick="thSet({ac:'${k}'})"><div class="ac-hd"><span class="ac-dot" data-sw="${k}"></span><b>${TH_AC_META[k][0]}</b></div></button>`;
+  const miniPv = `<div class="card cmp pv-mini"><div class="ph-top"><b class="ph-nm"><bdi>Samsung A07</bdi></b><div class="ph-pr-wrap">${prBadge('1500')}<span class="dotl" data-sw="y"></span></div></div><div class="ph-bot"><div class="ph-specs">${memBadge('4GB', '64GB')}<span class="tot-b">المجموع <b>2</b></span></div><div class="cs-sws"><span class="csw"><span class="csd" data-sw="blk">1</span><small class="m">أسود</small></span><span class="csw"><span class="csd" data-sw="wht">1</span><small class="m">أبيض</small></span></div></div><div class="pv-acts"><span class="tag on">نشط</span><button type="button" class="btn sm">زر أساسي</button><button type="button" class="btn s sm">ثانوي</button></div></div>`;
   return {
     t: 'المظهر والعرض',
-    h: '<p class="m">تُطبَّق إعدادات المظهر والخط وحجم العرض على هذا الجهاز فقط.</p>'
+    h: '<p class="m">تُطبَّق إعدادات المظهر ولون الثيم والخط وحجم العرض على هذا الجهاز فقط.</p>'
       + '<h3>نوع الخط</h3>'
-      + `<div class="th-grid two">${TH_FN_OPTS.map(([k, n, d]) => `<button type="button" class="ac-btn col ${c.fn == k ? 'on' : ''}" onclick="thSet({fn:'${k}'})"><b>${n}</b><small class="m">${d}</small></button>`).join('')}</div>`
+      + `<div class="th-grid two">${TH_FN_OPTS.map(([k, n, d]) => `<button type="button" class="th-opt col ${c.fn == k ? 'on' : ''}" onclick="thSet({fn:'${k}'})"><b>${n}</b><small class="m">${d}</small></button>`).join('')}</div>`
       + '<h3>الوضع والثيمات الأربع</h3>'
       + `<div class="sec-tags">${THMD.map(([k, n]) => `<button class="tag ${c.md == k ? 'on' : ''}" onclick="thSet({md:'${k}'})">${n}</button>`).join('')}</div>`
-      + (c.md != 'd' ? `<h3>ثيم النهار ${c.md == 'a' ? '(يُفعَّل نهاراً)' : ''}</h3><div class="th-grid two">${TH_LB_L.map(([k, n, d, col]) => `<button type="button" class="ac-btn col ${c.lt == k ? 'on' : ''}" onclick="thSet({lt:'${k}'})"><div class="row2" style="width:100%"><span class="ac-dot" style="background:${col}"></span><b>${n}</b></div><small class="m">${d}</small></button>`).join('')}</div>` : '')
-      + (c.md != 'l' ? `<h3>ثيم الليل ${c.md == 'a' ? '(يُفعَّل ليلاً)' : ''}</h3><div class="th-grid two">${TH_LB_D.map(([k, n, d, col]) => `<button type="button" class="ac-btn col ${c.dt == k ? 'on' : ''}" onclick="thSet({dt:'${k}'})"><div class="row2" style="width:100%"><span class="ac-dot" style="background:${col}"></span><b>${n}</b></div><small class="m">${d}</small></button>`).join('')}</div>` : '')
+      + (c.md != 'd' ? `<h3>ثيم النهار ${c.md == 'a' ? '(يُفعَّل نهاراً)' : ''}</h3><div class="th-grid two">${TH_LB_L.map(([k, n, d]) => `<button type="button" class="th-opt col ${c.lt == k ? 'on' : ''}" onclick="thSet({lt:'${k}'})"><div class="ac-hd"><span class="ac-dot" data-sw="${k}"></span><b>${n}</b></div><small class="m">${d}</small></button>`).join('')}</div>` : '')
+      + (c.md != 'l' ? `<h3>ثيم الليل ${c.md == 'a' ? '(يُفعَّل ليلاً)' : ''}</h3><div class="th-grid two">${TH_LB_D.map(([k, n, d]) => `<button type="button" class="th-opt col ${c.dt == k ? 'on' : ''}" onclick="thSet({dt:'${k}'})"><div class="ac-hd"><span class="ac-dot" data-sw="${k}"></span><b>${n}</b></div><small class="m">${d}</small></button>`).join('')}</div>` : '')
+      + '<h3>لون الثيم</h3>'
+      + `<div class="ac-grid"><button type="button" class="ac-btn ${c.ac == '0' ? 'on' : ''}" onclick="thSet({ac:'0'})"><div class="ac-hd"><span class="ac-dot" data-sw="auto"></span><b>تلقائي (لون الثيم)</b></div></button>`
+      + `<label id="ac_cust_btn" class="ac-btn ac-pick-wrap ${isCust ? 'on' : ''}"><div class="ac-hd"><span class="ac-dot" data-sw="cust"></span><b>لون مخصص…</b></div><input type="color" value="${esc(curHex)}" aria-label="اختر لون ثيم مخصص" oninput="thPvAc(this.value)" onchange="thSet({ac:this.value})"></label></div>`
+      + `<div class="m ac-sub">ألوان بارزة</div><div class="ac-grid">${['v1', 'v2', 'v3', 'v4'].map(acBtn).join('')}</div>`
+      + `<div class="m ac-sub">ألوان هادئة</div><div class="ac-grid">${['c1', 'c2', 'c3', 'c4'].map(acBtn).join('')}</div>`
       + '<h3>حجم الخط وحجم العرض (معاينة حية)</h3>'
       + miniPv
       + szSliderHtml('حجم الخط (قفزة دقيقة 0.5px)', 'تدرّج ناعم جداً لإيجاد المقاس المناسب تماماً لعينك', FS_STEPS, fs, v => `upd(()=>S.cfg.fs=${v})`)
