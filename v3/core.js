@@ -11,7 +11,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const vib = (ms = 25) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } };
 /* أرقام عربية→لاتينية، وتطبيع أرقام الهاتف لواتساب (يقبل 0612…، +212…، 00212…، 612… ) */
 const dg = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-const waNum = t => { const d = dg(t).replace(/\D/g, ''); if (d.startsWith('00')) return d.slice(2); if (d.startsWith('2120')) return '212' + d.slice(4); if (d[0] == '0') return '212' + d.slice(1); if (d.length == 9 && /^[567]/.test(d)) return '212' + d; return d; };
+const waNum = t => { let d = dg(t).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('2120')) return '212' + d.slice(4); if (d[0] == '0') return '212' + d.slice(1); if (d.length == 9 && /^[567]/.test(d)) return '212' + d; return d; };
 const fd = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `\u200E${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fdDate = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`; };
 const fdTime = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -253,7 +253,8 @@ const needAdm = f => function (...a) {
   if (!isAdmin()) return toast('للمدير فقط');
   ask('تأكيد: رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'تأكيد').then(v => {
     if (!v) return;
-    if (hv(v.p, S.pin)) f.apply(null, a); else toast('الرمز خاطئ');
+    if (!askGate()) return;
+    if (hv(v.p, S.pin)) { TRIES.askpin = null; f.apply(null, a); } else askFail();
   });
 };
 /* ---------- الإشعار ---------- */
@@ -296,6 +297,7 @@ function go(v, p) {
 addEventListener('popstate', e => {
   const s = e.state || {};
   if ($('lk') || $('lg')) { history.pushState({ V, sh: SH ? 1 : 0 }, ''); return; }   // شاشة القفل: الرجوع لا يغلق شيئاً تحتها
+  if ($('colcam')) { if (typeof colCamStop == 'function') colCamStop(); history.pushState({ V, sh: SH ? 1 : 0 }, ''); return; }   // كاميرا اللون: الرجوع يغلقها وحدها
   if (SH && SHD && Date.now() - SHARM > 2500) {   // في النافذة كتابة: أول رجوع للتنبيه فقط
     SHARM = Date.now(); toast('اضغط رجوع مرة أخرى لإغلاق النافذة (ما كتبته محفوظ كمسودة)'); history.pushState({ V, sh: 1 }, ''); return;
   }
@@ -460,11 +462,12 @@ function sure(msg, ok = 'نعم', danger = true) {
 function upd(fn) { fn(); save(); render(); }
 const snap = () => JSON.stringify({ items: S.items, req: S.req, tags: S.tags, cfg: S.cfg, gg: S.gg, guide: S.guide, ag: S.ag, debt: S.debt, tp: S.tp, fields: S.fields, used: (S.used || []).map(u => ({ ...u, img: u.img ? 1 : 0 })), rp: S.rp.map(r => ({ ...r, img: r.img ? 1 : 0 })) });
 function commit(label, fn) {
-  const b = snap(), im = Object.fromEntries([...S.rp, ...(S.used || [])].map(r => [r.id, [r.img, IMG[r.id]]]));
+  const b = snap(), trIds = new Set((S.trash || []).map(t => t.id)), im = Object.fromEntries([...S.rp, ...(S.used || [])].map(r => [r.id, [r.img, IMG[r.id]]]));
   fn(); save(); render();
   toast(label, () => {
     const o = JSON.parse(b);
     S.items = o.items; S.req = o.req; S.tags = o.tags; S.cfg = o.cfg || S.cfg; S.gg = o.gg; S.guide = o.guide; S.ag = o.ag; S.debt = o.debt || S.debt; S.tp = o.tp || S.tp; S.fields = o.fields || S.fields;
+    S.trash = (S.trash || []).filter(t => trIds.has(t.id));   // لا تبقى نسخة محذوفة بعد التراجع
     const fixIm = r => {
       const m = im[r.id];
       if (m && m[1]) { if (IMG[r.id] !== m[1]) putImg(r.id, m[1]); }
@@ -493,7 +496,7 @@ function restore(id, fromUndo) {
   S.trash = S.trash.filter(x => x != t);
   if (t.coll == 'used' && t.obj && t.obj.repOf) {
     const it = S.items.find(x => x.id == t.obj.repOf);
-    if (it && it.cnt > 0) { it.cnt = Math.max(0, it.cnt - 1); if (typeof phSoldFix == 'function') phSoldFix(it); }
+    if (it && av(it) > 0) { it.cnt = Math.max(0, it.cnt - 1); if (typeof phSoldFix == 'function') phSoldFix(it); }
     else if (it) toast('أُعيد السجل لكن الهاتف المباع لم يعد في المخزون: راجع عدده');
   }
   if (t.coll == 'gg' && t.obj && t.obj._it) { const its = t.obj._it; delete t.obj._it; its.forEach(x => { if (!S.items.some(y => y.id == x.id)) S.items.push(x); }); }   // مجموعة الأنتي كاس تعود مع مخزونها

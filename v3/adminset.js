@@ -149,12 +149,12 @@ function asDictList() {
     const v = custom[k], isOff = v === '', inBase = k in AL_BASE;
     const badge = isOff ? '<span class="rp-badge bad">معطّل</span>' : inBase ? '<span class="rp-badge warn">معدّل</span>' : '<span class="rp-badge ok">مضاف</span>';
     return `<div class="dict-row"><div class="f1"><b><bdi>${esc(k)}</bdi></b> <span class="m">←</span> <bdi class="ltr">${isOff ? '—' : esc(v)}</bdi> ${badge}</div>`
-      + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k)}')">تعديل</button><button class="btn s sm del" onclick="asDictDel('${encodeURIComponent(k)}')">${inBase ? 'استرجاع' : 'حذف'}</button>` : '')
+      + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k).replace(/'/g, '%27')}')">تعديل</button><button class="btn s sm del" onclick="asDictDel('${encodeURIComponent(k).replace(/'/g, '%27')}')">${inBase ? 'استرجاع' : 'حذف'}</button>` : '')
       + `</div>`;
   }).join('');
   const baseKeys = Object.keys(AL_BASE).filter(k => !(k in custom) && match(k, AL_BASE[k]));
   const bRows = baseKeys.map(k => `<div class="dict-row"><div class="f1"><b><bdi>${esc(k)}</bdi></b> <span class="m">←</span> <bdi class="ltr">${esc(AL_BASE[k])}</bdi></div>`
-    + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k)}')">تعديل</button>` : '') + `</div>`).join('');
+    + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k).replace(/'/g, '%27')}')">تعديل</button>` : '') + `</div>`).join('');
   return (cKeys.length ? `<h3>مترادفاتك المضافة والمعدّلة (${cKeys.length})</h3><div class="card rlist">${cRows || '<p class="m">لا توجد نتائج في إضافاتك</p>'}</div>` : '')
     + `<details class="card" ${q ? 'open' : ''}><summary><b>القاموس الأساسي المدمج</b> <span class="m">(${baseKeys.length} كلمة)</span></summary><div class="rlist" style="padding:4px 0 0">${bRows || '<p class="m">لا نتائج</p>'}</div></details>`;
 }
@@ -274,7 +274,7 @@ function asDiagText() {
   return [
     'تقرير تشخيص التطبيق (بدون بيانات زبائن)',
     'الإصدار: ' + asAppVer(),
-    'التخزين: ' + p + '% (' + (n / 1e6).toFixed(2) + 'M / 5M)',
+    'التخزين: ' + p + '% (' + (n / 1e6).toFixed(2) + 'M' + (IDBW.on ? '' : ' / 5M') + ')',
     'خزنة الصور: ' + Object.keys(IMG).length,
     'المزامنة: ' + sy,
     'السجلات: هواتف ' + ph().length + ' | زجاج ' + (S.gg || []).length + ' | بوشيط ' + S.items.filter(i => i.sec == 'case').length + ' | إكسسوارات ' + S.items.filter(i => i.sec == 'acc').length + ' | صيانة ' + (S.rp || []).length + ' | ديون ' + (S.debt || []).length + ' | مستعمل ' + (S.used || []).length + ' | سلة ' + (S.trash || []).length,
@@ -305,7 +305,7 @@ VW.st_diag = () => {
   return {
     t: 'حالة النظام والتشخيص',
     h: `<div class="card"><div class="row2"><b>الإصدار الحالي</b><span class="tk-b">${esc(asAppVer())}</span></div><div class="row2" style="margin-top:6px"><b>المزامنة</b><span class="m">${esc(sy)}</span></div>${syx}<div class="row2" style="margin-top:6px"><b>آخر نسخة خارجية</b><span class="m"><bdi>${S.cfg.lb ? fd(S.cfg.lb) : 'لم تُحفظ بعد'}</bdi></span></div></div>`
-      + `<h3>المساحة والصور</h3><div class="card"><div class="row2"><b>الذاكرة المحلية: ${p}%</b><span class="m">${(n / 1e6).toFixed(2)} من 5 مليون حرف</span></div><div class="meter"><div style="width:${Math.min(100, p)}%;background:${p > 70 ? '#dc2626' : 'var(--p)'}"></div></div><div class="m" style="margin-top:8px">صور الصيانة والمستعمل في خزنة IndexedDB: <b>${Object.keys(IMG).length}</b> (لا تستهلك من حد الـ 5 ميجابايت).</div></div>`
+      + `<h3>المساحة والصور</h3><div class="card"><div class="row2"><b>الذاكرة المحلية: ${p}%</b><span class="m">${(n / 1e6).toFixed(2)} ${IDBW.on ? 'مليون حرف' : 'من 5 مليون حرف'}</span></div><div class="meter"><div style="width:${Math.min(100, p)}%;background:${p > 70 ? '#dc2626' : 'var(--p)'}"></div></div><div class="m" style="margin-top:8px">صور الصيانة والمستعمل في خزنة IndexedDB: <b>${Object.keys(IMG).length}</b> (لا تستهلك من حد الـ 5 ميجابايت).</div></div>`
       + stFillCard() + `<h3>ملخص السجلات</h3><div class="jl-sum-grid">${cnts.map(([l, c]) => `<div class="jl-sum-pill"><b>${c}</b><small>${l}</small></div>`).join('')}</div>`
       + `<h3>سجل آخر الأخطاء (${er.length})</h3><div class="card">${er.length ? er.map(x => `<div class="m" style="margin:4px 0">• ${esc(x)}</div>`).join('') : '<div class="m">لا توجد أخطاء مسجلة — التطبيق يعمل بسلاسة ✓</div>'}</div>`
       + `<div class="pair-grid"><button class="btn" onclick="asDiagCopy()">نسخ تقرير التشخيص</button>${er.length && (isAdmin() || !S.users.length) ? '<button class="btn s del" onclick="asDiagClear()">مسح السجل</button>' : ''}</div>`

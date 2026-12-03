@@ -37,7 +37,7 @@ function phGroupsOf(arr) {
     g.items.push(i); g.tot += av(i); g.cnt += +i.cnt || 0; g.rs += rsQ(i);
     if (!g.price && i.price) g.price = i.price; if ((i.at || 0) > g.at) g.at = i.at;
   });
-  return [...m.values()].map(g => { g.stp = g.items.every(x => x.stp) && g.cnt <= (+g.items[0].stpN || 0); g.rsOld = g.items.some(rsOld); return g; });
+  return [...m.values()].map(g => { const pr = g.items.filter(x => x.price).sort((a, b) => ((+b.cnt || 0) > 0) - ((+a.cnt || 0) > 0) || (b.at || 0) - (a.at || 0))[0]; g.price = pr ? pr.price : ''; g.stp = g.items.every(x => x.stp) && g.cnt <= (+g.items[0].stpN || 0); g.rsOld = g.items.some(rsOld); return g; });
 }
 let PGC = { v: -1, n: -1, m: null };
 function phGMap() {
@@ -226,7 +226,7 @@ function phMemSort(a) {
   return out;
 }
 function phView() {
-  const allPh = ph(), G = phGroupsOf(allPh), totPcs = allPh.reduce((t, i) => t + (+i.cnt || 0), 0), lowCnt = G.filter(g => phGSt(g) != 'g' && !g.stp).length;
+  const allPh = ph(), G = phGroupsOf(allPh), totPcs = allPh.reduce((t, i) => t + (+i.cnt || 0), 0), lowCnt = G.filter(g => phGSt(g) != 'g' && !g.stp && g.cond != 'مستعمل').length;
   const usedG = G.filter(g => g.cond == 'مستعمل'), usedPcs = usedG.reduce((t, g) => t + g.cnt, 0);
   const brMap = {};
   G.forEach(g => { if (g.brand) brMap[g.brand] = (brMap[g.brand] || 0) + g.cnt; });
@@ -236,7 +236,7 @@ function phView() {
   const brChips = Object.keys(brMap).map(b => `<button class="tag ${V.pb == b && !V.f ? 'on' : ''}" data-b="${esc(b)}" onclick="V.f=0;V.pb=this.dataset.b;render()">${esc(b)} (${brMap[b]})</button>`).join('');
   let a = srt(G, 'phones', g => g.brand + ' ' + g.name, g => g.cnt, g => g.at);
   if (phx('mo')) a = phMemSort(a);
-  if (V.f == 1) a = a.filter(g => phGSt(g) != 'g' && !g.stp);
+  if (V.f == 1) a = a.filter(g => phGSt(g) != 'g' && !g.stp && g.cond != 'مستعمل');
   else if (V.f == 2) a = a.filter(g => g.cond == 'مستعمل');
   else if (V.f == 3) a = a.filter(g => g.rs > 0);
   else if (V.f == 4) a = a.filter(g => !g.price);

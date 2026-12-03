@@ -333,6 +333,8 @@ function csMergeInto(srcId, dstId) {
   if (!d.code && s.code) d.code = s.code;
   if (!d.need && s.need) d.need = s.need;
   if (!d.rem && s.rem) d.rem = s.rem;
+  if (s.cp && s.cp.length) d.cp = [...new Set([...(d.cp || []), ...s.cp])];
+  if (!d.br && s.br) d.br = s.br;
   touch(d, 1);
   const o = S.items.splice(S.items.indexOf(s), 1)[0], t = { id: uid(), coll: 'items', obj: o, label: csNm(o), t: Date.now() };
   S.trash.push(t); save(); render();
@@ -441,6 +443,7 @@ function csNew2(k) {
   CSD = { name: CQ, ty }; csAddView(null);
 }
 function csAddView(id) {
+  if (id) CSD = { id };   // الزر من نافذة الموديل لا يمر بـ csPick
   const i = id ? find(id) : null, nm = i ? csNm(i) : CSD.name + (CSD.ty ? ' · ' + CSD.ty : ''); if (!nm) return;
   fsInit([['color', 'اللون']], {}); FS.sugC = () => colSugCs(id);
   $('sh').innerHTML = `<div class="bar"></div><h3>${esc(nm)} — إضافة لون</h3><div id="cc"></div>`

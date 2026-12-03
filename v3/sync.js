@@ -89,6 +89,7 @@ function syCheckUser(){
     u=S.users.find(x=>x.admin)||S.users[0];
     S.me=u?u.name:'';
     if(typeof admSet=='function')admSet(false);
+    if(S.pin&&typeof lgShow=='function')setTimeout(lgShow,350);
   }else if(!u.admin&&typeof admOk=='function'&&admOk()){
     admSet(false);
   }

@@ -125,7 +125,7 @@ VW.st_dev = () => {
   return {
     t: 'أجهزة المحل',
     h: '<p class="m">كل هاتف يظهر هنا بعد أن يزامن مرة. «غائب» يعني لم يزامن منذ 3 أيام، و«قديم» يعني إصداره أقدم من هذا الجهاز.</p>'
-      + (L.map(d => { const old = n - d.t > DEVOLD, ver = d.v != cur; return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
+      + (L.map(d => { const old = n - d.t > DEVOLD, ver = (parseInt(String(d.v || '').replace(/\D/g, '')) || 0) < (parseInt(String(cur || '').replace(/\D/g, '')) || 0); return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
       + '<h3>هاتف ضائع أو مسروق؟</h3><div class="card"><div class="m">1) غيّر كلمة سر حساب المحل في Supabase، فيطلب كل جهاز إعادة إدخالها وينقطع المفقود عن المزامنة.<br>2) غيّر رمز المدير من «المستخدمين».<br>3) إن كان رمز التشفير معروفاً لمن لا يجب أن يعرفه فأعد إعداد المزامنة برمز جديد على كل الأجهزة.</div></div>'
   };
 };
@@ -167,6 +167,7 @@ function clnAuto() {
 function autoClean() {
   try {
     if (!+(S.cfg.rpAuto) || typeof rpOld != 'function' || typeof snapPre != 'function') return;
+    if ($('lg') || $('lk')) { setTimeout(autoClean, 30000); return; }   // لا تنظيف قبل تسجيل الدخول
     const a = rpOld().slice(0, 100); if (!a.length) return;
     snapPre().then(() => {
       const ids = new Set(a.map(x => x.id)); S.rp = S.rp.filter(x => !ids.has(x.id));

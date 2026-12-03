@@ -81,7 +81,8 @@ function todayLine() {
 const bkHide = () => { try { localStorage.setItem('bkHide', Date.now()); } catch (e) { } render(); };
 VW.home = () => {
   NBC = typeof repNeedBy == 'function' ? repNeedBy() : {};
-  const old = isAdmin() && (S.items.length || S.rp.length) && Date.now() - (S.cfg.lb || 0) > 7 * 864e5;
+  let bkF0 = 0; try { bkF0 = +localStorage.getItem('bkFirst') || 0; if (!bkF0) { bkF0 = Date.now(); localStorage.setItem('bkFirst', bkF0); } } catch (e) { }
+  const old = isAdmin() && (S.items.length || S.rp.length) && Date.now() - Math.max(S.cfg.lb || 0, bkF0) > 7 * 864e5;
   let hid = 0; try { hid = Date.now() - (+localStorage.getItem('bkHide') || 0) < 864e5; } catch (e) { }
   const bk = old && !hid ? `<div class="bkb">${I('alert')}<span>لم تُحفظ نسخة خارجية منذ أسبوع</span><button class="btn sm" onclick="BKP()">حفظ</button><button class="bkx" onclick="bkHide()" aria-label="إغلاق">✕</button></div>` : '';
   const sh = isAdmin() && typeof syHealth == 'function' ? syHealth() : {};

@@ -48,8 +48,9 @@ const uEd = needAdm(function (i) {
       logAct(v.x == 'نعم' ? 'حذف مستخدم' : 'تعديل مستخدم', u.name + (v.x != 'نعم' && v.p ? ' (رمز جديد)' : ''));
       if (v.x == 'نعم') {
         S.users.splice(i, 1);
-        if (wasMe) S.me = (S.users.find(x => x.admin) || S.users[0] || {}).name || '';
+        if (wasMe) { S.me = (S.users.find(x => x.admin) || S.users[0] || {}).name || ''; admSet(false); if (S.pin) setTimeout(lgShow, 350); }
       } else {
+        if (newNm != u.name && S.cfg.hm && S.cfg.hm[u.name]) { S.cfg.hm = { ...S.cfg.hm }; S.cfg.hm[newNm] = S.cfg.hm[u.name]; delete S.cfg.hm[u.name]; }
         u.name = newNm;
         if (wasMe) S.me = newNm;
         u.admin = v.r == 'مدير';
@@ -73,11 +74,11 @@ function who() {
     if (!u.admin) {
       const go2 = () => { admSet(false); upd(() => { S.me = u.name; }); };
       if (u.name == S.me) return;
-      if (u.pin) return ask('رمز الموظف: ' + u.name, [{ k: 'p', l: 'الرمز السري', t: 'password' }], 'دخول').then(p => { if (p) (hv(p.p, u.pin) || hv(p.p, S.pin)) ? go2() : toast('الرمز خاطئ'); });
+      if (u.pin) return ask('رمز الموظف: ' + u.name, [{ k: 'p', l: 'الرمز السري', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, u.pin) || hv(p.p, S.pin)) { TRIES.askpin = null; go2(); } else askFail(); } });
       return go2();
     }
     if (u.name == S.me && admOk()) return;
-    ask('رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'دخول').then(p => { if (p) hv(p.p, S.pin) ? (admSet(true), upd(() => { S.me = u.name; })) : toast('الرمز خاطئ'); });
+    ask('رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, S.pin)) { TRIES.askpin = null; admSet(true); upd(() => { S.me = u.name; }); } else askFail(); } });
   });
 }
 function setup() {
@@ -113,6 +114,8 @@ const TRIES = (() => { try { const o = JSON.parse(localStorage.getItem('shopTrie
 const trSave = () => { try { localStorage.setItem('shopTries', JSON.stringify(TRIES)); } catch (e) { } };   // العدّاد يبقى بعد إغلاق التطبيق
 function tryBlocked(k, m, pad) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); if (Date.now() < t.until) { if (m) m.textContent = 'انتظر ' + Math.ceil((t.until - Date.now()) / 1000) + ' ثانية ثم أعد المحاولة'; pkTap(pad, 'C'); return true; } trSave(); return false; }
 function tryFail(k, m, pad, txt) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); t.n++; pkTap(pad, 'C'); if (t.n >= lkTries()) { t.n = 0; t.until = Date.now() + lkWait() * 1000; if (m) m.textContent = 'محاولات كثيرة! انتظر ' + lkWait() + ' ثانية'; } else if (m) m.textContent = txt; trSave(); }
+function askGate() { const t = TRIES.askpin || (TRIES.askpin = { n: 0, until: 0 }); if (Date.now() < t.until) { toast('انتظر ' + Math.ceil((t.until - Date.now()) / 1000) + ' ثانية ثم أعد المحاولة'); return false; } return true; }
+function askFail() { const t = TRIES.askpin || (TRIES.askpin = { n: 0, until: 0 }); t.n++; if (t.n >= lkTries()) { t.n = 0; t.until = Date.now() + lkWait() * 1000; toast('محاولات كثيرة! انتظر ' + lkWait() + ' ثانية'); } else toast('الرمز خاطئ'); trSave(); }
 function closeOverlaysForLock() {   // نغطي النافذة المفتوحة بشاشة القفل ولا نغلقها، فلا يضيع ما كتبته
   const a = document.activeElement; if (a && a.blur) a.blur();
   sugClose();

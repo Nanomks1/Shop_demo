@@ -11,7 +11,7 @@ startHistory();
 render();
 function boot2() {
   if (!S.users.length) { admSet(true); setup(); }
-  else if (S.pin && ((isAdmin() && !admOk()) || !S.users.some(u => u.name == S.me))) lgShow();
+  else if (S.pin && (((S.users.find(u => u.name == S.me) || {}).admin && !admOk()) || !S.users.some(u => u.name == S.me))) lgShow();
   try {
     const last = +localStorage.getItem('shopLast') || 0;   // آخر نشاط: إن أغلقه أندرويد وفُتح بعد المدة نفسها نقفل
     if (lkNeeded() && !$('lg') && (localStorage.getItem('shopLock') == '1' || (last && Date.now() - last > lkSecs() * 1000))) lkShow();

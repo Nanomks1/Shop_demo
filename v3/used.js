@@ -183,7 +183,7 @@ function usOpen(rec) {
 function usCalcDiff() {
   if (!UPR || !$('u_diff')) return;
   const d = UPR - xn($('u_price').value), n = $('u_dn');
-  $('u_diff').value = String(d);
+  $('u_diff').value = String(Math.round(d * 100) / 100);
   if (n) { n.hidden = d >= 0; n.textContent = d < 0 ? 'سعر المستعمل أعلى من سعر الهاتف: المحل هو من يدفع ' + (-d) + ' للزبون (الفرق بالسالب)' : ''; }
 }
 function usSub() {

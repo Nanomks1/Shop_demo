@@ -28,7 +28,7 @@ function xCustLookup(nameId, telId, fromName) {
 /* ---------- الديون (دفعات مرئية، عمر وتأخر، تذكير مسجَّل، نافذة تفاصيل) ---------- */
 const dRem = d => Math.max(0, Math.round((xn(d.amt) - (d.pays || []).reduce((a, p) => a + xn(p[1]), 0)) * 100) / 100);
 /* تسجيل دين جديد: من له صلاحية «إدارة الديون» أو صلاحية «تسجيل دين جديد فقط» */
-const canDebtAdd = () => S.perm.debtAdd == 'e' || can('debt');
+const canDebtAdd = () => can('debtAdd') || can('debt');
 const dbtDay = t => { const d = new Date(t || Date.now()); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const dbtAge = d => Math.max(0, Math.floor((Date.now() - (d.at || Date.now())) / 864e5));
 const dbtAgeTxt = n => n < 1 ? 'اليوم' : n == 1 ? 'منذ يوم' : n == 2 ? 'منذ يومين' : n <= 10 ? 'منذ ' + n + ' أيام' : 'منذ ' + n + ' يوماً';
@@ -222,7 +222,7 @@ function dbtOpen(id) {
   DBS = id; $('sh').innerHTML = h; sheetOpen(() => { DBS = null; });
 }
 /* إجراء من داخل النافذة: تُغلق أولاً ثم يُنفَّذ (حتى لا تتداخل نافذتان) */
-function dbtGo(fn, id, x) { const run = () => window[fn](id, x); if (SH) { finish(null); setTimeout(run, 180); } else run(); }
+function dbtGo(fn, id, x) { const run = () => window[fn](id, x); if (SH) { finish(null); setTimeout(run, 380); } else run(); }
 HK.hide.push(() => { DBS = null; });
 HK.render.push(() => {
   if (SH && DBS && $('sh') && $('sh').querySelector('[data-dbs]')) {

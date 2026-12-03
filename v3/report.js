@@ -53,12 +53,12 @@
     todayRin().forEach(x => { if (x.ref) s.add(x.k + ':' + x.ref); });
     return s;
   };
-  const rinKeyOf = (fn, arg) => {
+  const rinKeyOf = (fn, arg, ix) => {
     if (fn == 'buyP') { const it = find(arg); return it ? 'phones:' + phGroup(it).key : ''; }
     if (fn == 'buyC') return 'case:' + arg;
     if (fn == 'buyG') {
       const i0 = find(arg), g = i0 ? S.gg.find(x => x.id == i0.gid) : S.gg.find(x => x.id == arg);
-      return g ? 'glass:' + g.id + '|' + (i0 ? i0.ty : (gFirstTy(g) || 'عادي')) : '';
+      return g ? 'glass:' + g.id + '|' + (i0 ? i0.ty : ((ix != null && ix !== '' && S.tags.glass[+ix]) || gFirstTy(g) || 'عادي')) : '';
     }
     if (fn == 'buyA') return 'acc:' + arg;
     if (fn == 'agBuy') return 'ag:' + arg;
@@ -81,13 +81,13 @@
     if (x.k == 'tp') return go('tp');
   };
   /* الضغط على سطر الصنف في شاشة التقرير يفتح بطاقته/نافذته للتفاصيل والتعديل */
-  window.rcOpenItem = (fn, arg) => {
+  window.rcOpenItem = (fn, arg, ix) => {
     if (fn == 'buyP' && typeof phGO == 'function') return phGO(arg);
     if (fn == 'buyC' && typeof csOpen == 'function') return csOpen(arg);
     if (fn == 'buyG' && typeof glOpen == 'function') {
       const i0 = find(arg), g = i0 ? S.gg.find(x => x.id == i0.gid) : S.gg.find(x => x.id == arg);
       if (!g) return;
-      const ty = i0 ? i0.ty : (gFirstTy(g) || 'عادي');
+      const ty = i0 ? i0.ty : ((ix != null && ix !== '' && S.tags.glass[+ix]) || gFirstTy(g) || 'عادي');
       return glOpen(g.id, Math.max(0, S.tags.glass.indexOf(ty)));
     }
     if (fn == 'buyA' && typeof acOpen == 'function') return acOpen(arg);
@@ -155,7 +155,7 @@
     const t = x.t, c = rcf(), onlyR = c.lv == 'r', okSt = s => s != 'g' && (!onlyR || s == 'r');
     let n = 0;
     if (!c.hs.includes('phones')) n += phGroupsOf(ph()).filter(g => g.cond != 'مستعمل' && !g.stp && okSt(phGSt(g)) && (g.at || 0) > t).length;
-    if (!c.hs.includes('glass')) S.gg.forEach(g => S.tags.glass.filter(ty => gShow(g, ty)).forEach(ty => { const i = gitem(g.id, ty); if (i && okSt(gSt(i, g, ty)) && (i.at || 0) > t) n++; }));
+    if (!c.hs.includes('glass')) S.gg.forEach(g => S.tags.glass.filter(ty => gShow(g, ty)).forEach(ty => { const i = gitem(g.id, ty); if (i && !gStop(i, g) && okSt(gSt(i, g, ty)) && (i.at || 0) > t) n++; }));
     if (!c.hs.includes('pochette')) n += S.items.filter(i => i.sec == 'case' && okSt(csSt(i)) && (i.at || 0) > t).length;
     if (!c.hs.includes('acc')) {
       n += S.items.filter(i => i.sec == 'acc' && !gkc(i.kind).g && okSt(acSt(i)) && (i.at || 0) > t).length;
@@ -302,9 +302,9 @@
   /* ---------- شاشة التقرير: عرض هيكلي نظيف بلا انقلاب BiDi + بحث فوري + سجل ما وصل اليوم ---------- */
   const SECI = { topup: 'ctopup', phones: 'cphone', glass: 'cglass', pochette: 'ccase', acc: 'cacc' };
   const secT = b => (SECI[b.k] ? I(SECI[b.k]) + ' ' : '') + esc(String(b.t).replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, ''));
-  function rrowBody(bk, l, fn, arg, rset) {
-    const isRed = l.x[2] == 'r', tap = fn ? ` class="rt-main rt-tap" onclick="rcOpenItem('${fn}','${arg}')"` : ' class="rt-main"';
-    const rk = rinKeyOf(fn, arg), rinTag = rk && rset && rset.has(rk) ? `<span class="rin-b">وصل اليوم</span>` : '';
+  function rrowBody(bk, l, fn, arg, rset, ix) {
+    const isRed = l.x[2] == 'r', tap = fn ? ` class="rt-main rt-tap" onclick="rcOpenItem('${fn}','${arg}'${ix !== '' && ix != null ? ',' + ix : ''})"` : ' class="rt-main"';
+    const rk = rinKeyOf(fn, arg, ix), rinTag = rk && rset && rset.has(rk) ? `<span class="rin-b">وصل اليوم</span>` : '';
     if (bk == 'phones' && fn == 'buyP') {
       const it = find(arg);
       if (it) {
@@ -349,9 +349,9 @@
   }
   const rrow = (bk, l, rset) => {
     const act = l.x[3] || '';
-    const m = act.match(/^([a-zA-Z]+)\('([^']*)'\)$/);
-    const fn = m ? m[1] : '', arg = m ? m[2] : '';
-    return `<div class="rrow ${l.x[2] == 'r' ? 'r' : ''}"><span class="dotl" style="background:${DT[l.x[2]]}"></span>${rrowBody(bk, l, fn, arg, rset)}<button class="rck" aria-label="تسجيل وصول البضاعة" onclick="${act}">${I('check')}</button></div>`;
+    const m = act.match(/^([a-zA-Z]+)\('([^']*)'(?:\s*,\s*(\d+))?\)$/);
+    const fn = m ? m[1] : '', arg = m ? m[2] : '', ix = m && m[3] !== undefined ? m[3] : '';
+    return `<div class="rrow ${l.x[2] == 'r' ? 'r' : ''}"><span class="dotl" style="background:${DT[l.x[2]]}"></span>${rrowBody(bk, l, fn, arg, rset, ix)}<button class="rck" aria-label="تسجيل وصول البضاعة" onclick="${act}">${I('check')}</button></div>`;
   };
   const stkGroupRow = (g, showPr) => {
     const f0 = g.items[0];

@@ -188,7 +188,7 @@ function setRpWar(d, typing) {
 function rP(e, d) { const b = $('zsv').getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 120, y = (e.clientY - b.top) / b.height * 120; if (d) ZP = []; for (let i = 0; i < 9; i++) if (!ZP.includes(i) && Math.hypot(20 + 40 * (i % 3) - x, 20 + 40 * Math.floor(i / 3) - y) < 14) ZP.push(i); $('zsv').innerHTML = PI(ZP); }
 function rShowIm() { const m = $('r_im'); if (!m) return; m.src = ZI; m.hidden = false; if ($('r_imx')) $('r_imx').hidden = false; }
 function rImDel() { ZI = ''; const m = $('r_im'); if (m) { m.hidden = true; m.removeAttribute('src'); } if ($('r_imx')) $('r_imx').hidden = true; }
-function rIM(f) { if (!f) return; const im = new Image(); im.onload = () => { const k = Math.min(1, 560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ZI = c.toDataURL('image/jpeg', .55); rShowIm(); }; im.src = URL.createObjectURL(f); }
+function rIM(f) { if (!f) return; const im = new Image(), ou = URL.createObjectURL(f); im.onerror = () => URL.revokeObjectURL(ou); im.onload = () => { URL.revokeObjectURL(ou); const k = Math.min(1, 560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ZI = c.toDataURL('image/jpeg', .55); rShowIm(); }; im.src = ou; try { $('r_i').value = ''; } catch (e) { } }
 let CAMS = null;
 function camStop() { if (CAMS) { CAMS.getTracks().forEach(t => t.stop()); CAMS = null; } const b = $('cam_box'); if (b) b.remove(); }
 function rCam() {
@@ -214,10 +214,6 @@ function rH(fromName) {
   const box = $('rh'); if (!box) return;
   const telEl = $('r_t'), nameEl = $('r_n');
   let telVal = (telEl || {}).value || '', nameVal = (nameEl || {}).value || '';
-  if (fromName && nameVal && !telVal && telEl) {
-    const known = S.rp.find(r => r != ZR && r.name == nameVal && r.tel) || (S.debt || []).find(d => d.name == nameVal && d.tel);
-    if (known) telEl.value = telVal = known.tel;
-  }
   const t = rph8(telVal), m = t.length >= 8 ? S.rp.filter(r => r != ZR && rph8(r.tel) === t) : [];
   if (!fromName && t.length >= 8 && !nameVal && nameEl) {
     const cust = m[m.length - 1] || [...(S.debt || []), ...(S.used || [])].filter(x => x.tel && x.name && rph8(x.tel) === t).pop();
