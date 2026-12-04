@@ -74,15 +74,16 @@ const LM = [
 ];
 /* ---------- البحث: توحيد الكتابة + قاموس المترادفات (مدمج + إضافات المدير S.cfg.al) ---------- */
 const AL_BASE={'ايفون':'iphone','سامسونج':'samsung','سامسونغ':'samsung','شاومي':'xiaomi','ريدمي':'redmi','ريلمي':'realme','هواوي':'huawei','اوبو':'oppo','فيفو':'vivo','تكنو':'tecno','انفنكس':'infinix','انفينيكس':'infinix','ايتل':'itel','نوكيا':'nokia','بوكو':'poco','هونر':'honor','تايب سي':'typec','تايبسي':'typec','ميكرو':'micro','لايتننق':'lightning','لايتنينج':'lightning','باور بانك':'powerbank','باوربانك':'powerbank','كارت ميموري':'memorycard','ماكس':'max','برو':'pro','بلس':'plus','بلاس':'plus','الترا':'ultra','لايت':'lite','نوت':'note','سي':'c','اس':'s','تي':'t','اكس':'x','ايه':'a','جي':'g','كابل':'cable','كابلو':'cable','كابلات':'cable','câble':'cable','شاحن':'charger','شارجور':'charger','شارجر':'charger','شارجيور':'charger','chargeur':'charger','سماعة':'headset','سماعات':'headset','ecouteur':'headset','écouteur':'headset','اكوتور':'headset','ايربودز':'airpods','بوشيط':'pochette','بوشيت':'pochette','جراب':'pochette','انتي كاس':'glass','انتيكاس':'glass','زجاج':'glass','verre':'glass','فلاشة':'usb','افيشور':'شاشة','ميموار':'memorycard','باتري':'بطارية','تيربو':'charger','يو اس بي':'usb','جالاكسي':'galaxy','جلاكسي':'galaxy','لايتنينغ':'lightning'};
-const nzRaw = s => String(s || '').toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, '');
-let _alVer = -1, _alMap = AL_BASE, _alKeys = Object.keys(AL_BASE).sort((a, b) => b.length - a.length);
+const nzRaw = s => String(s || '').toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, '').replace(/ة/g, 'ه').replace(/[éèêë]/g, 'e').replace(/[àâä]/g, 'a').replace(/[ôö]/g, 'o').replace(/[îï]/g, 'i').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c');
+const AL_N = (() => { const o = {}; for (const k in AL_BASE) o[nzRaw(k)] = nzRaw(AL_BASE[k]); return o; })();   // القاموس الأساسي بعد التطبيع (ة/ه والحروف المشكّلة)
+let _alVer = -1, _alMap = AL_N, _alKeys = Object.keys(AL_N).sort((a, b) => b.length - a.length);
 function nzDict() {
   if (_alVer === ST.ver) return;
   _alVer = ST.ver;
   const u = typeof S != 'undefined' && S && S.cfg && S.cfg.al;
-  if (!u || !Object.keys(u).length) { _alMap = AL_BASE; }
+  if (!u || !Object.keys(u).length) { _alMap = AL_N; }
   else {
-    _alMap = { ...AL_BASE };
+    _alMap = { ...AL_N };
     for (const k in u) {
       const nk = nzRaw(k).trim(); if (!nk) continue;
       if (u[k] === '') delete _alMap[nk];
@@ -344,6 +345,7 @@ function draftSave() {
   try { if (Object.keys(vals).length) localStorage.setItem(DRK, JSON.stringify({ k: draftKey(F), t: Date.now(), v: vals })); else localStorage.removeItem(DRK); } catch (e) { }
 }
 function draftClear() { clearTimeout(DRT); SHD = 0; try { localStorage.removeItem(DRK); } catch (e) { } }
+function draftReopen() { SHE = draftIsNew(draftFields()); SHD = 0; draftRestore(); }   // نموذج ظهر بعد خطوة «ابحث أولاً» داخل نافذة مفتوحة
 function draftRestore() {
   try {
     const F = draftFields(); if (!F.length || !SHE) return;

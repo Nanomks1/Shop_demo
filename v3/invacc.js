@@ -134,7 +134,7 @@ function acForm(rec) {
     + `<div class="row2" style="gap:8px;align-items:flex-end"><label style="flex:1;margin-top:8px"${hh('acc', 'brand')}>الماركة (اختياري)<input id="ab" value="${esc(rec.brand || '')}"></label><label id="acl_w" style="flex:1;margin-top:8px"${hh('acc', 'lim')}>الحد: «قارب» عند (اختياري)<input id="acl" type="tel" value="${esc(rec.lim ?? '')}"></label></div>`
     + `<label id="an_w"${hh('acc', 'note')}>ملاحظة<textarea id="an">${esc(rec.note || '')}</textarea></label><div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="acSave()">حفظ</button></div>`
     + (ed ? '' : `<button class="btn s" onclick="acSave(2)">حفظ وإضافة مثله (سعة أو فئة أخرى)</button>` + moreBtn('acSave'));
-  chipsR();
+  chipsR(); draftReopen();
 }
 function acSave(more) {
   const kind = FS.v.kind; if (!kind) return toast('اختر النوع');

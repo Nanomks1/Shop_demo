@@ -335,7 +335,7 @@ function phForm(rec) {
     + `<div id="fx"></div><label${hh('phones', 'note')}>ملاحظة<textarea id="pt">${esc(rec.note || '')}</textarea></label>`
     + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="phSave()">حفظ</button></div>`
     + (ed || rec._fromUsed ? '' : `<button class="btn s" onclick="phSave(2)">حفظ وإضافة مثله (لون أو سعة أخرى)</button>` + moreBtn('phSave')) + (ed && S.items.includes(rec) && can('del') ? `<button class="btn s del" style="margin-top:10px" onclick="phDelF('${rec.id}')">حذف هذا الهاتف</button>` : '');
-  chipsR();
+  chipsR(); draftReopen();
 }
 function phSave(more) {
   const n = $('pm').value.trim(), b = FS.v.brand; if (!b || !n) return toast('اختر الماركة واكتب الموديل');
