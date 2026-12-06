@@ -46,14 +46,15 @@ function csInk(c) {
 }
 /* ---------- خيارات البوشيط القابلة للضبط من إعدادات المدير (صفحة st_csx) ----------
    md: حكم حالة الموديل: 0 لكل لون (الأسوأ يحكم) · 1 بالمجموع · 2 بالألوان الأساسية ★ فقط */
-const CSXD = { s1: 0, oc: 1, dc: 1, ty: 0, ge: 0, md: 0 };
+const CSXD = { s1: 0, oc: 1, dc: 1, ty: 0, ge: 0, md: 0, sx: 0 };
 const csx = k => { const v = (S.cfg.csx || {})[k]; return v === undefined ? CSXD[k] : v; };
 const CSXL = [
   ['s1', 'بيع بنقرة واحدة على دائرة اللون (مع تراجع؛ الإضافة من الشريط أو النافذة)'],
   ['oc', 'عدّاد «نفد X مرات هذا الشهر» لكل موديل ولون'],
   ['dc', 'السماح لكل الموظفين بحذف لون عدده 0 (مع تراجع)'],
   ['ty', 'تفعيل «نوع البوشيط» (سيليكون، شفاف، كتاب...) عند إضافة موديل'],
-  ['ge', 'السماح بإضافة لون بلا اسم («عام»)']
+  ['ge', 'السماح بإضافة لون بلا اسم («عام»)'],
+  ['sx', 'مسح «إيقاف شراء اللون / الموديل» نهائياً عند زيادة المخزون فوق عدد الإيقاف (متوقف: يعود تلقائياً إن نزل العدد)']
 ];
 const CSMD = ['لكل لون (أي لون ينفد يحمّر الموديل)', 'بمجموع الألوان', 'بالألوان الأساسية ★ فقط'];
 const CST0 = ['سيليكون', 'شفاف', 'كتاب', 'مقوّى'];
@@ -133,6 +134,11 @@ const csExtra = i => csBr(i) + ' ' + (i.ty || '') + ' ' + (i.cp || []).join(' ')
 const csMP = i => !!i.stp && csTot(i) <= (i.stpN || 0);   // موديل موقوف بالكامل: يعود إذا زاد مجموعه
 const csTot = i => (csN(i).v || []).reduce((a, x) => a + x.n, 0);
 const csIsP = x => !!x.stp && x.n <= (x.stpN || 0);   // لون موقوف: يعود تلقائياً إذا زاد عدده
+function csStpFix(i, x) {
+  if (!i || !csx('sx')) return;
+  if (x && x.stp && x.n > (+x.stpN || 0)) { delete x.stp; delete x.stpN; }
+  if (i.stp && csTot(i) > (+i.stpN || 0)) { delete i.stp; delete i.stpN; }
+}
 const csHasMain = i => (i.v || []).some(x => x.mn);
 const csLim = i => i.lim ?? lim(csx('md') == 1 ? 'ctl' : 'cl');
 /* حالة اللون: r نفد · y قارب · g متوفر · z صفر غير منبِّه · p موقوف */
@@ -192,18 +198,20 @@ function csChipsHtml(i, cmp, ia) {
 }
 function csCard(i) {
   const s = csSt(i), cmp = isCmp('case') && V.v == 'sec', sel = (csN(i).v || []).find(x => x.id == CSSEL), oc = csOcN(i);
-  const pr = i.price ? `<span class="cmp-pr">${esc(fmtPr(i.price))}</span>` : '';
   const nt = (i.need ? `<div class="cs-nt" style="color:${DT.r}">خاصنا: ${esc(i.need)}</div>` : '') + (i.rem ? `<div class="cs-nt m">باقي: ${esc(i.rem)}</div>` : '')
     + (i.cp && i.cp.length ? `<div class="cs-nt m">يناسب أيضاً: ${esc(i.cp.join('، '))}</div>` : '') + (csx('oc') && oc >= 2 ? `<div class="cs-nt m">نفد ${oc} مرات هذا الشهر</div>` : '');
   const bar = sel ? `<div class="phsel"><span class="csd" style="background:${csBg(sel.c)};color:${csInk(sel.c)}"></span><b class="f1">${esc(sel.c || 'عام')}</b><button class="btn s sm sell" onclick="csC('${i.id}','${sel.id}',-1)">− بيع</button><span class="cn">${sel.n}</span><button class="btn sm" onclick="csC('${i.id}','${sel.id}',1)">+ إضافة</button><button class="tag" aria-label="خيارات اللون" onclick="csVMenu('${i.id}','${sel.id}')">⋯</button></div>` : '';
-  return cardH(`<div class="row2" style="gap:8px;flex-wrap:wrap"><span class="dotl" style="background:${DT[s]}"></span><div class="cmp-main" onclick="csOpen('${i.id}')"><b>${esc(i.name)}</b>${i.ty ? ` <span class="phk c">${esc(i.ty)}</span>` : ''}${csMP(i) ? ' <span class="phk">متوقف</span>' : ''}${nt}</div>${pr}${csChipsHtml(i, cmp, 1)}</div>${bar}${cmp ? '' : fxShow(i)}`, colOf(i), 'cmp');
+  return cardH(`<div class="row2" style="gap:8px;flex-wrap:wrap"><span class="dotl" style="background:${DT[s]}"></span><div class="cmp-main" onclick="csOpen('${i.id}')"><b>${esc(i.name)}</b>${i.ty ? ` <span class="phk c">${esc(i.ty)}</span>` : ''}${csMP(i) ? ' <span class="phk">متوقف</span>' : ''}${nt}</div>${prBadge(i.price)}${csChipsHtml(i, cmp, 1)}</div>${bar}${cmp ? '' : fxShow(i)}`, colOf(i), 'cmp');
 }
 function csView() {
   const allCs = S.items.filter(i => i.sec == 'case'), totPcs = allCs.reduce((s, i) => s + csTot(i), 0), lowCnt = allCs.filter(i => csSt(i) != 'g').length;
   const brs = {}; allCs.forEach(i => { const b = csBr(i) || '-'; brs[b] = (brs[b] || 0) + 1; });
+  if (V.cb && !(V.cb in brs)) V.cb = '';
   let a = srt(allCs, 'case', i => i.name, csTot, i => i.at);
   if (V.cf) a = a.filter(i => csSt(i) != 'g'); else if (V.cb) a = a.filter(i => (csBr(i) || '-') == V.cb);
   if (V.sq) a = a.filter(i => sqOk(nzOf(i, nzText)));
+  const allHit = V.sq && !a.length && (V.cf || V.cb) ? allCs.filter(i => sqOk(nzOf(i, nzText))).length : 0;
+  const hint = allHit ? `<div class="card row2"><span class="f1 m">${arCnt(allHit, 'نتيجة مطابقة', 'نتيجتان مطابقتان', 'نتائج مطابقة', 'نتيجة مطابقة')} في «الكل»</span><button class="btn s sm" onclick="V.cf=0;V.cb='';render()">البحث في الكل</button></div>` : '';
   const pg = pgSlice('cs', a);
   const tagsHtml = `<button class="tag ${!V.cf && !V.cb ? 'on' : ''}" onclick="V.cf=0;V.cb='';render()">الكل (${allCs.length} · ${arCnt(totPcs, 'قطعة', 'قطعتان', 'قطع')})</button>`
     + `<button class="tag ${V.cf ? 'on' : ''}" onclick="V.cf=1;V.cb='';render()">يحتاج شراء (${lowCnt})</button>`
@@ -212,7 +220,7 @@ function csView() {
     t: 'البوشيط',
     h: secAdd('csAdd()', 'موديل بوشيط')
       + secPanel('case', tagsHtml)
-      + '<div id="slist">' + (pg.items.map(csCard).join('') + pg.more || emptyBox('لا توجد موديلات بوشيط مطابقة', 'جرّب كلمة أخرى أو اضغط على زر «+» في الأعلى لإضافة موديل')) + '</div>'
+      + '<div id="slist">' + (pg.items.map(csCard).join('') + pg.more || (emptyBox('لا توجد موديلات بوشيط مطابقة', 'جرّب كلمة أخرى أو اضغط على زر «+» في الأعلى لإضافة موديل') + hint)) + '</div>'
   };
 }
 /* ---------- تعديل مع «تراجع» (يُحدّث نافذة الموديل إن كانت مفتوحة) ---------- */
@@ -229,12 +237,36 @@ function csDo(id, label, fn) {
 }
 const csShR = id => { if (SH && $('sh') && $('sh').querySelector(`h3[data-cs="${id}"]`)) csSheetR(id); };
 /* ---------- نافذة الموديل: − / + لكل لون ---------- */
-let CQ = '', CSCODE = '', CSD = {}, CSUP = 0, CSVMC = 0;   // CSUP = موديل زادت كميته أثناء النافذة (لفحص طلبات الزبائن عند الإغلاق)
-function csClosed() { CSCODE = ''; const id = CSUP; CSUP = 0; const i = id && find(id); if (i) reqChk(csReqT(i), 1); }
+let CQ = '', CSCODE = '', CSD = {}, CSUP = 0, CSVMC = 0, CS_CLASH = null;   // CSUP = موديل زادت كميته أثناء النافذة (لفحص طلبات الزبائن عند الإغلاق)
+function csClosed() {
+  CSCODE = '';
+  const clash = CS_CLASH; CS_CLASH = null;
+  const id = CSUP; CSUP = 0;
+  const i = id && find(id);
+  if (clash && clash.id && clash.code) {
+    const ci0 = find(clash.id);
+    if (ci0 && ci0.code && dg(ci0.code).trim() !== dg(clash.code).trim()) {
+      if (i) RQQ.push(csReqT(i));
+      setTimeout(() => sure('تم حفظ اللون، لكن البوشيط مربوط مسبقاً بالباركود (' + ci0.code + '). استبداله بالباركود الجديد؟', 'استبدال', false).then(y => {
+        if (y) commit('تم استبدال الباركود', () => { ci0.code = dg(clash.code).trim(); ci0.by = S.me; });
+      }), 380);
+      return;
+    }
+  }
+  if (i) reqChk(csReqT(i), 1);
+}
 HK.hide.push(() => { CSCODE = ''; });
-const csGo = (f, id) => { finish(null); setTimeout(() => window[f](id), 450); };
-const csGoV = (f, id, vid) => { finish(null); setTimeout(() => window[f](id, vid), 450); };
-function csOpen(id) { if (!find(id)) return; CSUP = 0; csSheetR(id); sheetOpen(csClosed); }
+function csNavSub(fn, id, arg2) {
+  const up = CSUP; CSUP = 0;
+  finish(null);
+  setTimeout(() => {
+    window[fn](id, arg2);
+    if (up) { const it = find(up); if (it) reqChk(csReqT(it)); }
+  }, 450);
+}
+const csGo = (f, id) => csNavSub(f, id);
+const csGoV = (f, id, vid) => csNavSub(f, id, vid);
+function csOpen(id) { if (!find(id)) return; CSUP = 0; CS_CLASH = null; csSheetR(id); sheetOpen(csClosed); }
 function csSheetR(id) {
   const i = find(id); if (!i) return;
   const V0 = csN(i).v || [], md = csx('md'), oc = csOcN(i);
@@ -251,7 +283,7 @@ function csSheetR(id) {
     + `<div class="cs-acts"><button class="btn s" onclick="csAddView('${i.id}')">+ لون</button><button class="btn s" onclick="csGo('csLimEd','${i.id}')">الحد والسعر</button><button class="btn s" onclick="csGo('csQuickNote','${i.id}')">باقي / خاصنا</button><button class="btn s" onclick="csGo('csRen','${i.id}')">تعديل الاسم</button><button class="btn s" onclick="csGo('csCpEd','${i.id}')">يناسب أيضاً${i.cp && i.cp.length ? ' (' + i.cp.length + ')' : ''}</button><button class="btn s" onclick="csGo('csBrEd','${i.id}')">الماركة: ${esc(csBr(i) || 'غير محددة')}</button><button class="btn s" onclick="csStpM('${i.id}')">${csMP(i) ? 'إعادة الموديل للشراء' : 'إيقاف شراء الموديل'}</button>`
     + (csx('ty') || i.ty ? `<button class="btn s" onclick="csGo('csTypeEd','${i.id}')">النوع${i.ty ? ': ' + esc(i.ty) : ''}</button>` : '')
     + (S.fields.some(f => f.sec == 'case') ? `<button class="btn s" onclick="csGo('csFx','${i.id}')">خانات</button>` : '')
-    + `<button class="btn s del" onclick="csGo('csDel','${i.id}')">حذف الموديل</button></div>`
+    + (can('del') ? `<button class="btn s del" onclick="csGo('csDel','${i.id}')">حذف الموديل</button>` : '') + `</div>`
     + `<div class="acts"><button class="btn" onclick="finish(null)">تم</button></div>`;
 }
 function csC(id, vid, d) {
@@ -259,7 +291,7 @@ function csC(id, vid, d) {
   if (d < 0 && x.n <= 0) return toast('العدد 0 بالفعل');
   csDo(id, (d < 0 ? 'بيع ' : 'إضافة ') + csNm(it) + ' (' + (x.c || 'عام') + ') ' + (d < 0 ? '−1' : '+1'), r => {
     const y = r.v.find(z => z.id == vid), was = y.n;
-    y.n = Math.max(0, y.n + d); if (d < 0) csOut(r, y, was); touch(r, jlAutoCf());
+    y.n = Math.max(0, y.n + d); if (d < 0) csOut(r, y, was); else csStpFix(r, y); touch(r, jlAutoCf());
   });
   if (d > 0) reqChk(csReqT(it));
   csShR(id);
@@ -298,7 +330,9 @@ function csCnt(id, vid) {
   ask('تصحيح العدد: ' + csNm(i) + ' — ' + (x.c || 'عام'), [{ k: 'n', l: 'العدد الفعلي الآن (بدل ' + x.n + ')', t: 'number', v: x.n }], 'تصحيح').then(v => {
     if (!v || String(v.n).trim() === '') return;
     const n = ci(v.n), old = x.n; if (n === old) return;
-    csDo(id, 'تصحيح العدد: ' + csNm(i) + ' (' + (x.c || 'عام') + ') ← ' + n, r => { const y = r.v.find(z => z.id == vid); y.n = n; csOut(r, y, old); touch(r, 1); });
+    csDo(id, 'تصحيح العدد: ' + csNm(i) + ' (' + (x.c || 'عام') + ') ← ' + n, r => {
+      const y = r.v.find(z => z.id == vid); y.n = n; csOut(r, y, old); if (n > old) csStpFix(r, y); touch(r, 1);
+    });
     if (n > old) reqChk(csReqT(i), 1);
   });
 }
@@ -306,6 +340,7 @@ function csX(id, vid) {
   const r = find(id), x = r && (r.v || []).find(y => y.id == vid); if (!x) return;
   if (!(can('del') || csx('dc'))) return toast('الحذف للمدير فقط');
   if (x.n > 0) return toast('اجعل العدد 0 أولاً');
+  if (CSSEL == vid) CSSEL = '';
   csDo(id, 'تم حذف اللون ' + (x.c || 'عام'), r2 => { r2.v = r2.v.filter(y => y.id != vid); touch(r2); });
   csVBack(id);
 }
@@ -329,16 +364,24 @@ function csMergeInto(srcId, dstId) {
   const s = find(srcId), d = find(dstId); if (!s || !d || s === d) return;
   const bd = JSON.stringify(d);
   csN(s); csN(d); d.v = d.v || [];
-  (s.v || []).forEach(x => { const y = d.v.find(z => nz(z.c || '') == nz(x.c || '')); if (y) y.n += x.n; else d.v.push({ ...x }); });
+  (s.v || []).forEach(x => {
+    const y = d.v.find(z => nz(z.c || '') == nz(x.c || ''));
+    if (y) { y.n += x.n; if (x.mn) y.mn = 1; csStpFix(d, y); }
+    else d.v.push({ ...x });
+  });
   if (!d.price && s.price) d.price = s.price;
   if (!d.code && s.code) d.code = s.code;
   if (!d.need && s.need) d.need = s.need;
   if (!d.rem && s.rem) d.rem = s.rem;
   if (s.cp && s.cp.length) d.cp = [...new Set([...(d.cp || []), ...s.cp])];
   if (!d.br && s.br) d.br = s.br;
+  if (s.x) d.x = { ...s.x, ...(d.x || {}) };
+  csStpFix(d);
   touch(d, 1);
-  const o = S.items.splice(S.items.indexOf(s), 1)[0], t = { id: uid(), coll: 'items', obj: o, label: csNm(o), t: Date.now() };
-  S.trash.push(t); save(); render();
+  const o = S.items.splice(S.items.indexOf(s), 1)[0], lbl = 'بوشيط ' + csNm(o), t = { id: uid(), coll: 'items', obj: o, label: lbl, t: Date.now(), by: S.me || '' };
+  S.trash.push(t);
+  if (typeof logAct == 'function') logAct('حذف', lbl + ' (دمج في ' + csNm(d) + ')');
+  save(); render();
   toast('تم الدمج في «' + csNm(d) + '»', () => {
     const dd = find(dstId); if (dd) { Object.keys(dd).forEach(k => delete dd[k]); Object.assign(dd, JSON.parse(bd)); }
     restore(t.id, 1);
@@ -409,7 +452,7 @@ function csCopyOk() {
   upd(() => {
     const now = Date.now(), i = { id: uid(), sec: 'case', name: CSD.name, v: vs.map(o => ({ id: uid(), g: '', c: o.x.c || '', n: o.n })), by: S.me, at: now, cf: now };
     if (CSD.ty) i.ty = CSD.ty;
-    if (CSCODE) { i.code = CSCODE; CSCODE = ''; }
+    if (CSCODE) { i.code = dg(CSCODE).trim(); CSCODE = ''; }
     if (pr && can('price')) i.price = pr;
     if (s.br) i.br = s.br;
     S.items.push(i); CSD = { id: i.id }; CSUP = i.id;
@@ -418,7 +461,7 @@ function csCopyOk() {
 }
 /* ---------- الإضافة: ابحث أولاً، ثم (النوع) واللون والعدد ---------- */
 function csAdd() {
-  CQ = ''; CSD = {};
+  CQ = ''; CSD = {}; CS_CLASH = null;
   $('sh').innerHTML = `<div class="bar"></div><h3>إضافة بوشيط</h3><label>ابحث أولاً: موديل الهاتف<input data-sug="mn" oninput="csF(this.value)"></label><div id="pr"></div><button class="btn s" onclick="finish(null)">إلغاء</button>`;
   sheetOpen(csClosed); csF('');
 }
@@ -448,7 +491,7 @@ function csAddView(id) {
   const i = id ? find(id) : null, nm = i ? csNm(i) : CSD.name + (CSD.ty ? ' · ' + CSD.ty : ''); if (!nm) return;
   fsInit([['color', 'اللون']], {}); FS.sugC = () => colSugCs(id);
   $('sh').innerHTML = `<div class="bar"></div><h3>${esc(nm)} — إضافة لون</h3><div id="cc"></div>`
-    + `<div class="row2" style="gap:8px"><label style="flex:1">العدد<input id="cq" type="number" value="${i ? 1 : lim('csBuy')}"></label>${i ? '' : `<label style="flex:1">السعر (اختياري)<input id="cpr" type="tel" placeholder="مثال: 30"></label>`}</div>`
+    + `<div class="row2" style="gap:8px"><label style="flex:1">العدد<input id="cq" type="number" value="${i ? 1 : lim('csBuy')}"></label>${i || !can('price') ? '' : `<label style="flex:1">السعر (اختياري)<input id="cpr" type="tel" placeholder="مثال: 30"></label>`}</div>`
     + (i ? '' : `<button class="btn s" onclick="csCopyPick()">نسخ ألوان من موديل آخر</button>`)
     + `<div class="acts"><button class="btn s" onclick="${i ? `csSheetR('${i.id}')` : 'finish(null)'}">${i ? 'رجوع' : 'إلغاء'}</button><button class="btn s" onclick="csAddOk(1)">+ لون آخر</button><button class="btn" onclick="csAddOk(0)">حفظ</button></div>`;
   chipsR();
@@ -464,16 +507,19 @@ function csAddOk(more) {
       const now = Date.now();
       i = { id: uid(), sec: 'case', name: CSD.name, v: [], by: S.me, at: now, cf: now };
       if (CSD.ty) i.ty = CSD.ty;
-      if (CSCODE) { i.code = CSCODE; CSCODE = ''; }
+      if (CSCODE) { i.code = dg(CSCODE).trim(); CSCODE = ''; }
       S.items.push(i); CSD = { id: i.id };
     } else if (CSCODE) {
-      if (!i.code) i.code = CSCODE;
+      const bc = dg(CSCODE).trim();
+      if (!i.code) i.code = bc;
+      else if (dg(i.code).trim() !== bc) CS_CLASH = { id: i.id, code: bc };
       CSCODE = '';
     }
     if (pr && can('price')) i.price = pr;
     csN(i); i.v = i.v || [];
-    const x = i.v.find(y => nz(y.c || '') == nz(c));
-    if (x) x.n += n; else i.v.push({ id: uid(), g: '', c, n });
+    let x = i.v.find(y => nz(y.c || '') == nz(c));
+    if (x) x.n += n; else { x = { id: uid(), g: '', c, n }; i.v.push(x); }
+    if (n > 0) csStpFix(i, x);
     touch(i, 1);
   });
   if (n > 0) CSUP = i.id;
@@ -487,15 +533,17 @@ function csFx(id) {
   sheetOpen(v => { if (v) upd(() => { i.x = { ...FS.fx }; i.by = S.me; }); }); fxR();
 }
 function csLimEd(id) {
-  const i = find(id);
-  ask('الحد والسعر — بوشيط ' + csNm(i), [
+  const i = find(id), canPr = can('price');
+  const p = ask('الحد والسعر — بوشيط ' + csNm(i), [
     { k: 'p', l: 'سعر البيع (درهم — اختياري)', t: 'tel', v: i.price || '' },
     { k: 'n', l: `«قارب النفاد» عند عدد فأقل ${csx('md') == 1 ? 'للمجموع' : 'لكل لون'} (فارغ = الحد العام ${lim(csx('md') == 1 ? 'ctl' : 'cl')})`, t: 'tel', v: i.lim ?? '' }
-  ]).then(v => {
+  ]);
+  if (!canPr && $('f_p')) $('f_p').disabled = true;
+  p.then(v => {
     if (!v) return; const n = v.n.trim();
     upd(() => {
       if (n === '') delete i.lim; else i.lim = ci(n);
-      if (can('price')) i.price = (v.p || '').trim();
+      if (canPr) i.price = (v.p || '').trim();
       i.by = S.me;
     });
   });
@@ -557,8 +605,17 @@ function buyC(id) {
     commit('تم تسجيل وصول بوشيط ' + it.name, () => {
       csN(it); it.v = it.v || [];
       const parts = [];
-      v.adds.forEach(({ vid, n }) => { const x = it.v.find(y => y.id == vid); if (x) { x.n += n; parts.push('+' + n + ' ' + (x.c || 'عام')); } });
-      v.news.forEach(({ c, n }) => { const x = it.v.find(y => y.c == c); if (x) x.n += n; else it.v.push({ id: uid(), g: '', c, n }); parts.push('+' + n + ' ' + (c || 'عام')); });
+      v.adds.forEach(({ vid, n }) => {
+        const x = it.v.find(y => y.id == vid);
+        if (x) { x.n += n; delete x.stp; delete x.stpN; parts.push('+' + n + ' ' + (x.c || 'عام')); }
+      });
+      v.news.forEach(({ c, n }) => {
+        let x = it.v.find(y => nz(y.c || '') == nz(c || ''));
+        if (x) { x.n += n; delete x.stp; delete x.stpN; }
+        else { x = { id: uid(), g: '', c, n }; it.v.push(x); }
+        parts.push('+' + n + ' ' + (c || 'عام'));
+      });
+      if (it.stp && csTot(it) > (+it.stpN || 0)) { delete it.stp; delete it.stpN; }
       if (v.clN) { it.need = ''; if (!parts.length) parts.push('مسح تنبيه «خاصنا»'); }
       if (v.clR) { it.rem = ''; if (!parts.length) parts.push('مسح ملاحظة «باقي»'); }
       touch(it, 1);

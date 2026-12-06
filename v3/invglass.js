@@ -29,10 +29,19 @@ const glMH = (g, m) => nz('زجاج انتي كاس glass ' + S.tags.glass.filte
 const glHit = (g, q, n) => g.models.some(m => nzHit(glMH(g, m), q, n));
 const gitem = (gid, ty) => S.items.find(i => i.sec == 'glass' && i.gid == gid && i.ty == ty);
 const GT = () => ({ a: lim('gA'), b: lim('gB'), c: lim('gC'), y: lim('gY') });
-/* خيارات القسم من إعدادات المدير (st_glx): un تراجع، gs بحث وماركات، rp تفصيل الموديلات في التقرير، ng حالة محايدة لنوع بلا سجل */
-const GLXD = { un: 1, gs: 1, rp: 1, ng: 1, nf: 1, sp: 1 };
+/* خيارات القسم من إعدادات المدير (st_glx) */
+const GLXD = { un: 1, gs: 1, rp: 1, ng: 1, nf: 1, sp: 1, at: 0, sx: 0 };
 const glx = k => { const v = (S.cfg.glx || {})[k]; return v === undefined ? GLXD[k] : v; };
-const GXL = [['un', 'شريط «تراجع» بعد كل ضغطة (±، مستوى، عدد)'], ['gs', 'بحث وفلتر ماركات داخل القسم'], ['rp', 'تقرير المعلم: ذكر الموديل الناقص داخل المجموعة'], ['ng', 'نوع زجاج بلا سجل يظهر رمادياً «لم يُدخل» بدل الأحمر'], ['nf', 'زر «يحتاج شراء» داخل القسم'], ['sp', 'خيار «إيقاف شراء» لنوع الزجاج في المجموعة (يخرج من التقرير)']];
+const GXL = [
+  ['un', 'شريط «تراجع» بعد كل ضغطة (±، مستوى، عدد)'],
+  ['gs', 'تعبئة خانة البحث باسم الموديل عند الفتح من البحث الموحّد'],
+  ['rp', 'تقرير المعلم: ذكر الموديل الناقص داخل المجموعة'],
+  ['ng', 'نوع زجاج بلا سجل يظهر رمادياً «لم يُدخل» بدل الأحمر'],
+  ['nf', 'زر «يحتاج شراء» داخل القسم'],
+  ['sp', 'خيار «إيقاف شراء» لنوع الزجاج في المجموعة (يخرج من التقرير)'],
+  ['at', 'تحديد كل أنواع الزجاج تلقائياً عند إضافة موديل جديد'],
+  ['sx', 'مسح «إيقاف شراء هذا النوع» نهائياً عند زيادة المخزون فوق عدد الإيقاف (متوقف: يعود تلقائياً إن نزل العدد)']
+];
 function glxTog(k) { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.cfg.glx = S.cfg.glx || {}; S.cfg.glx[k] = glx(k) ? 0 : 1; }); }
 VW.st_glx = () => ({ t: 'خيارات الأنتي كاس', h: '<p class="m">اضغط على الخيار لتشغيله أو إيقافه.</p>' + GXL.map(([k, l]) => row(l, `glxTog('${k}')`, glx(k) ? 'مفعّل ✓' : 'متوقف')).join('') });
 DT.n = 'var(--m)'; TX.n = 'لم يُدخل';
@@ -67,6 +76,10 @@ const gTyLim = ty => (S.cfg.gtl || {})[ty] ?? lim('gmin');   // مخزَّن ب�
 const gLim = (i, ty) => (i && i.min) ?? gTyLim(ty || (i && i.ty));
 const gSt = (i, g, ty) => { const t = gTot(i, g), m = gLim(i, ty); return t <= 0 ? 'r' : t < m ? 'y' : 'g'; };
 const gStop = (i, g) => !!i && !!i.stp && gTot(i, g) <= (+i.stpN || 0);   // موقوف الشراء ما دام المجموع لم يزد
+function glStpFix(i, g) {
+  if (!i || !i.stp || !glx('sx')) return;
+  if (g && gTot(i, g) > (+i.stpN || 0)) { delete i.stp; delete i.stpN; }
+}
 function glGet(gid, ty) { let i = gitem(gid, ty); if (!i) { const now = Date.now(); i = { id: uid(), sec: 'glass', gid, ty, stock: {}, lv: {}, by: S.me, at: now, cf: now }; S.items.push(i); } i.stock = i.stock || {}; return i; }
 /* دمج أي سجلات أنتي كاس مكررة لنفس المجموعة والنوع (من المزامنة) وتهيئة السجل الأساسي */
 function glDedup() {
@@ -93,17 +106,29 @@ function glDedup() {
 HK.save.push(glDedup);
 glDedup();
 const glBrands = () => [...new Set(S.gg.flatMap(g => Object.values(g.br || {})).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-const glFlt = g => { const q = V.sq || '', n = nz(q); return !q || glHit(g, q, n); };
+const glFlt = (g, ty) => { const q = V.sq || '', n = nz(q); return !q || (ty ? gMods(g, ty).some(m => nzHit(glMH(g, m), q, n)) : glHit(g, q, n)); };
 const glNeed = (g, ty) => { const i = gitem(g.id, ty); if (gStop(i, g)) return false; const s = i ? gSt(i, g, ty) : (glx('ng') ? 'n' : 'r'); return s == 'r' || s == 'y'; };
 function glList(j) {
   const ty = S.tags.glass[j], it = g => gitem(g.id, ty);
-  let a = srt(S.gg.filter(g => gShow(g, ty) && glFlt(g)), 'glass', g => gMods(g, ty)[0] || '', g => { const i = it(g); return i ? gTot(i, g) : 0; }, g => { const i = it(g); return i ? i.at : 0; });
-  if (V.gf && glx('nf')) a = a.filter(g => glNeed(g, ty));
+  const base = srt(S.gg.filter(g => gShow(g, ty) && glFlt(g, ty)), 'glass', g => gMods(g, ty)[0] || '', g => { const i = it(g); return i ? gTot(i, g) : 0; }, g => { const i = it(g); return i ? i.at : 0; });
+  const a = (V.gf && glx('nf')) ? base.filter(g => glNeed(g, ty)) : base;
   const pg = pgSlice('gl' + j, a, 30), f = V.sq || (V.gf && glx('nf'));
-  return pg.items.map(g => glCard(g, j)).join('') + pg.more || emptyBox(f ? 'لا نتائج' : 'لا توجد مجموعات أنتي كاس بعد', f ? 'جرّب كلمة أخرى أو ألغِ الفلتر' : 'اضغط على زر «+» في الأعلى لبدء أول مجموعة');
+  if (a.length) return pg.items.map(g => glCard(g, j)).join('') + pg.more;
+  let hint = '';
+  if (V.sq) {
+    if (V.gf && glx('nf') && base.length) {
+      hint += `<div class="card row2"><span class="f1 m">${arCnt(base.length, 'نتيجة مطابقة', 'نتيجتان مطابقتان', 'نتائج مطابقة', 'نتيجة مطابقة')} في كل «${esc(ty)}»</span><button type="button" class="btn s sm" onclick="V.gf=0;render()">البحث في الكل</button></div>`;
+    } else {
+      const oth = S.tags.glass.map((t, k) => k == j ? null : [k, t, S.gg.filter(g => gShow(g, t) && glFlt(g, t)).length]).filter(x => x && x[2] > 0);
+      if (oth.length) {
+        hint += `<div class="card row2"><span class="f1 m">موجود في أنواع أخرى:</span><div class="row2">${oth.map(([k, t, c]) => `<button type="button" class="btn s sm" onclick="V.ty=${k};V.gf=0;render()">${esc(t)} (${c})</button>`).join('')}</div></div>`;
+      }
+    }
+  }
+  return emptyBox(f ? 'لا نتائج' : 'لا توجد مجموعات أنتي كاس بعد', f ? 'جرّب كلمة أخرى أو ألغِ الفلتر' : 'اضغط على زر «+» في الأعلى لبدء أول مجموعة') + hint;
 }
 function glView() {
-  const j = V.ty || 0, ty = S.tags.glass[j];
+  const j = (V.ty >= 0 && V.ty < S.tags.glass.length) ? V.ty : 0, ty = S.tags.glass[j];
   const nfN = glx('nf') ? S.gg.filter(g => gShow(g, ty) && glNeed(g, ty)).length : 0;
   const tagsHtml = S.tags.glass.map((t, k) => `<button class="tag ${k == j ? 'on' : ''}" onclick="V.ty=${k};render()">${esc(t)}</button>`).join('')
     + (glx('nf') ? `<button class="tag ${V.gf ? 'on' : ''}" onclick="V.gf=V.gf?0:1;render()">يحتاج شراء (${nfN})</button>` : '');
@@ -139,7 +164,7 @@ function glCard(g, j) {
 function glOpen(gid, j) {
   const g = S.gg.find(x => x.id == gid); if (!g) return;
   const ty = S.tags.glass[j], i = gitem(gid, ty) || {}, min = gLim(i, ty), vm = gMods(g, ty);
-  const goAct = fn => { finish(null); setTimeout(fn, 380); };
+  const goAct = fn => setTimeout(fn, 60);
   $('sh').innerHTML = `<div class="bar"></div><h3>${glModsH(vm)}</h3>`
     + `<p class="m">نوع الزجاج: ${esc(ty)}${gPr(i, ty) ? ' · السعر: ' + esc(fmtPr(gPr(i, ty))) : ''} · «قارب» عند ${min - 1} فأقل</p>`
     + `<div class="cs-acts">`
@@ -170,11 +195,40 @@ function glB(g) {   // بطاقة نتيجة البحث: كل أنواع الز�
   }).join('') + '</div>', colG(g));
 }
 const glReqT = (g, m) => 'أنتي كاس زجاج ' + (((g.br || {})[m]) ? g.br[m] + ' ' : '') + m + ' ' + (g.models || []).join(' ');   // اسم السلعة لتنبيه طلب الزبون مع الماركة
-function glC(gid, j, k, d) { const m = S.gg.find(x => x.id == gid).models[k], ty = S.tags.glass[j]; if (d < 0) { const it0 = gitem(gid, ty); if (!(it0 && it0.stock && it0.stock[m] > 0)) return toast('العدد 0 بالفعل'); } glDo((d < 0 ? 'بيع ' : 'إضافة ') + m + (d < 0 ? ' (−1)' : ' (+1)'), () => { const i = glGet(gid, ty); i.stock[m] = Math.max(0, (i.stock[m] || 0) + d); touch(i, jlAutoCf()); }); if (d > 0) reqChk(glReqT(S.gg.find(x => x.id == gid), m)); }
-function glLv(gid, j, k, l) { const m = S.gg.find(x => x.id == gid).models[k], ty = S.tags.glass[j]; glDo('تم: ' + (l == 'r' ? 'نفد' : l == 'y' ? 'قليل' : lvN(l) + '+') + ' — ' + m, () => { const i = glGet(gid, ty); i.lv = i.lv || {}; i.lv[m] = l; delete i.stock[m]; touch(i, 1); }); if (l != 'r') reqChk(glReqT(S.gg.find(x => x.id == gid), m)); }
+function glC(gid, j, k, d) {
+  const g = S.gg.find(x => x.id == gid), m = g.models[k], ty = S.tags.glass[j];
+  if (d < 0) { const it0 = gitem(gid, ty); if (!(it0 && it0.stock && it0.stock[m] > 0)) return toast('العدد 0 بالفعل'); }
+  glDo((d < 0 ? 'بيع ' : 'إضافة ') + m + (d < 0 ? ' (−1)' : ' (+1)'), () => {
+    const i = glGet(gid, ty);
+    i.stock[m] = Math.max(0, (i.stock[m] || 0) + d);
+    if (d > 0) glStpFix(i, g);
+    touch(i, jlAutoCf());
+  });
+  if (d > 0) reqChk(glReqT(g, m));
+}
+function glLv(gid, j, k, l) {
+  const g = S.gg.find(x => x.id == gid), m = g.models[k], ty = S.tags.glass[j];
+  glDo('تم: ' + (l == 'r' ? 'نفد' : l == 'y' ? 'قليل' : lvN(l) + '+') + ' — ' + m, () => {
+    const i = glGet(gid, ty);
+    i.lv = i.lv || {}; i.lv[m] = l; delete i.stock[m];
+    if (l != 'r') glStpFix(i, g);
+    touch(i, 1);
+  });
+  if (l != 'r') reqChk(glReqT(g, m));
+}
 function glEx(gid, j, k) {
-  const m = S.gg.find(x => x.id == gid).models[k], i0 = gitem(gid, S.tags.glass[j]) || {};
-  ask('عدد دقيق — ' + m, [{ k: 'n', l: 'العدد', t: 'tel', v: mval(i0, m) }]).then(v => { if (!v || v.n.trim() === '') return; glDo('تم تحديث العدد — ' + m, () => { const i = glGet(gid, S.tags.glass[j]); i.stock[m] = ci(v.n); if (i.lv) delete i.lv[m]; touch(i, 1); }); });
+  const g = S.gg.find(x => x.id == gid), m = g.models[k], i0 = gitem(gid, S.tags.glass[j]) || {};
+  ask('عدد دقيق — ' + m, [{ k: 'n', l: 'العدد', t: 'tel', v: mval(i0, m) }]).then(v => {
+    if (!v || v.n.trim() === '') return;
+    const n = ci(v.n);
+    glDo('تم تحديث العدد — ' + m, () => {
+      const i = glGet(gid, S.tags.glass[j]);
+      i.stock[m] = n; if (i.lv) delete i.lv[m];
+      if (n > 0) glStpFix(i, g);
+      touch(i, 1);
+    });
+    if (n > 0) reqChk(glReqT(g, m), 1);
+  });
 }
 /* تعديل اسم الموديل أو ماركته مع نقل مخزونه ومستوياته وأنواعه */
 function glRename(g, m, n, b) {
@@ -200,7 +254,8 @@ function glEd(gid, j) {
     ask('تعديل «' + m + '»', [{ k: 'n', l: 'اسم الموديل', v: m }, { k: 'b', l: 'الماركة (فارغ = بدون ماركة)', v: (g.br || {})[m] || '' }]).then(v => {
       if (!v) return; const n = v.n.trim(), b = v.b.trim();
       if (!n) return toast('اكتب اسم الموديل');
-      const o = gOf(n, b); if (o && !(o.id == gid && nz(n) == nz(m))) return toast('يوجد موديل بهذا الاسم والماركة');
+      if (g.models.some(x => x != m && nz(x) == nz(n))) return toast('هذا الموديل موجود بالفعل في هذه المجموعة');
+      if (S.gg.some(x => x.id != gid && x.models.some(y => nz(y) == nz(n) && glBrOk(x, y, b)))) return toast('يوجد موديل بهذا الاسم والماركة في مجموعة أخرى');
       glDo('تم تعديل «' + m + '»', () => glRename(g, m, n, b));
     });
   });
@@ -211,10 +266,20 @@ function glStp(gid, j) {
   glDo(on ? 'أُوقف شراء ' + ty + ' (يخرج من التقرير)' : 'أُعيد ' + ty + ' للشراء', () => { const i = glGet(gid, ty); if (on) { i.stp = 1; i.stpN = n; } else { delete i.stp; delete i.stpN; } touch(i); });
 }
 function glMin(gid, j) {
-  const ty = S.tags.glass[j], i = gitem(gid, ty) || {};
-  ask('الحد والسعر — ' + ty, [{ k: 'p', l: 'سعر البيع (درهم)' + ((S.cfg.gpr || {})[ty] ? ' — فارغ = سعر النوع ' + (S.cfg.gpr || {})[ty] : ''), t: 'tel', v: i.price || '' }, { k: 'm', l: `حد خاص بهذه المجموعة: «قارب النفاد» عند مجموع فأقل (فارغ = حد ${ty}: ${gTyLim(ty) - 1}). اكتب 0 إن كانت نادرة`, t: 'tel', v: i.min != null ? i.min - 1 : '' }]).then(v => {
-    if (!v) return; const r = glGet(gid, ty), m = v.m.trim();
-    glDo('تم حفظ الحد والسعر', () => { if (m === '') delete r.min; else r.min = ci(m) + 1; if (can('price')) r.price = v.p.trim(); r.by = S.me; });
+  const ty = S.tags.glass[j], i = gitem(gid, ty) || {}, canPr = can('price');
+  const p = ask('الحد والسعر — ' + ty, [
+    { k: 'p', l: 'سعر البيع (درهم)' + ((S.cfg.gpr || {})[ty] ? ' — فارغ = سعر النوع ' + (S.cfg.gpr || {})[ty] : ''), t: 'tel', v: i.price || '' },
+    { k: 'm', l: `حد خاص بهذه المجموعة: «قارب النفاد» عند مجموع فأقل (فارغ = حد ${ty}: ${gTyLim(ty) - 1}). اكتب 0 إن كانت نادرة`, t: 'tel', v: i.min != null ? i.min - 1 : '' }
+  ]);
+  if (!canPr && $('f_p')) $('f_p').disabled = true;
+  p.then(v => {
+    if (!v) return; const m = dg(v.m).trim();
+    glDo('تم حفظ الحد والسعر', () => {
+      const r = glGet(gid, ty);
+      if (m === '') delete r.min; else r.min = ci(m) + 1;
+      if (canPr) r.price = v.p.trim();
+      r.by = S.me;
+    });
   });
 }
 const clrM = (n, gid) => S.items.forEach(i => { if (i.sec == 'glass' && i.gid == gid && i.lv) delete i.lv[n]; });   // داخل المجموعة فقط: الاسم نفسه بماركة أخرى لا يُمسّ
@@ -225,14 +290,14 @@ function glTyR() {
   b.innerHTML = S.tags.glass.length < 2 ? '' : `<label>أنواع الزجاج لهذا الموديل</label><div>${S.tags.glass.map((t, k) => `<button type="button" class="tag ${GS.t.includes(t) ? 'on' : ''}" onclick="glTyT(${k})">${esc(t)}</button>`).join('')}</div>`;
 }
 function glTyT(k) { const t = S.tags.glass[k]; GS.t = GS.t.includes(t) ? GS.t.filter(x => x != t) : [...GS.t, t]; glTyR(); }
-const glTyNow = () => [S.tags.glass[V.ty || 0] || S.tags.glass[0]].filter(Boolean);
+const glTyNow = () => glx('at') ? S.tags.glass.slice() : [S.tags.glass[V.ty || 0] || S.tags.glass[0]].filter(Boolean);
 function glAdd() {
   GS = { t: glTyNow() }; fsInit([['brand', 'الماركة']], {}); FS.hid = { brand: glBrHid };
   $('sh').innerHTML = `<div class="bar"></div><h3>موديل جديد</h3>${invModelDatalist()}<div id="cc"></div><label>اسم الموديل<input id="gn" data-sug="mn" placeholder="مثال: A15"></label><div id="gty"></div><button class="btn" onclick="glNext()">التالي</button>`;
   sheetOpen(() => { }); chipsR(); glTyR();
 }
 function glNext() {
-  const n = $('gn').value.trim(); if (!n) return; if (!GS.t.length) return toast('اختر نوع زجاج واحداً على الأقل');
+  const n = $('gn').value.trim(); if (!n) return toast('اكتب اسم الموديل'); if (!GS.t.length) return toast('اختر نوع زجاج واحداً على الأقل');
   const o = gOf(n, FS.v.brand || '');
   if (o) {   // الموديل مسجل: إن كان ينقصه النوع المختار نعرض تفعيله بدل الرفض
     const mm = o.models.find(x => nz(x) == nz(n)), miss = GS.t.filter(x => !gHas(o, mm, x));
@@ -248,19 +313,26 @@ function glNext() {
 }
 function glS(q) {
   const k = nz(q);
-  $('gl').innerHTML = S.gg.flatMap(g => g.models.map(m => ({ g, m }))).filter(x => !k || nzHit(nz(x.m), q, k)).slice(0, 8).map(x => `<button class="card row2" onclick="glJoin('${x.g.id}')"><b>${esc(x.m)}</b><span class="m">${x.g.models.length} موديلات</span></button>`).join('');
+  $('gl').innerHTML = S.gg.flatMap(g => g.models.map(m => ({ g, m }))).filter(x => !k || nzHit(nz(((x.g.br || {})[x.m] || '') + ' ' + x.m), q, k)).slice(0, 8).map(x => `<button class="card row2" onclick="glJoin('${x.g.id}')"><b>${esc(x.m)}</b><span class="m">${x.g.models.length} موديلات</span></button>`).join('');
 }
-function glJoin(gid) { const g = S.gg.find(x => x.id == gid); glDo('تم ضم «' + GS.n + '» للمجموعة', () => { clrM(GS.n, gid); g.models.push(GS.n); glTySet(g, GS.n, GS.t); if (GS.b) { g.br = g.br || {}; g.br[GS.n] = GS.b; } }); finish(null); reqChk(glReqT({ br: { [GS.n]: GS.b } }, GS.n), 1); }
+function glJoin(gid) {
+  const g = S.gg.find(x => x.id == gid); if (!g) return;
+  glDo('تم ضم «' + GS.n + '» للمجموعة', () => { clrM(GS.n, gid); g.models.push(GS.n); glTySet(g, GS.n, GS.t); if (GS.b) { g.br = g.br || {}; g.br[GS.n] = GS.b; } });
+  const hasStk = GS.t.some(t => { const it = gitem(gid, t); return it && gTot(it, g) > 0; });
+  finish(null);
+  if (hasStk) reqChk(glReqT({ br: { [GS.n]: GS.b } }, GS.n), 1);
+}
 function glNew() {
   glDo('تمت إضافة «' + GS.n + '»', () => {
     const g = { id: uid(), models: [GS.n] };
     if (GS.b) g.br = { [GS.n]: GS.b };
     glTySet(g, GS.n, GS.t);
     S.gg.push(g);
-    const ty = GS.t[0] || gFirstTy(g);
+    const curTy = S.tags.glass[V.ty || 0];
+    const ty = (curTy && GS.t.includes(curTy)) ? curTy : (GS.t[0] || gFirstTy(g));
     if (ty) glGet(g.id, ty);
   });
-  finish(null); reqChk(glReqT({ br: { [GS.n]: GS.b } }, GS.n), 1);
+  finish(null);
 }
 function glM(gid) {
   const g = S.gg.find(x => x.id == gid); GS = { t: glTyNow() }; fsInit([['brand', 'الماركة (اختياري)']], {}); FS.hid = { brand: glBrHid };
@@ -268,32 +340,43 @@ function glM(gid) {
   sheetOpen(v => {
     if (!v || !v.n) return; const n = v.n, o = gOf(n, v.b); if (o && o.id == gid) return toast('موجود في المجموعة');
     const add = () => { clrM(n, gid); g.models.push(n); glTySet(g, n, v.t || S.tags.glass); if (v.b) { g.br = g.br || {}; g.br[n] = v.b; } };
-    if (!o) { glDo('تمت إضافة «' + n + '» للمجموعة', add); reqChk(glReqT({ br: { [n]: v.b } }, n), 1); return; }
+    if (!o) {
+      glDo('تمت إضافة «' + n + '» للمجموعة', add);
+      const hasStk = (v.t || S.tags.glass).some(t => { const it = gitem(gid, t); return it && gTot(it, g) > 0; });
+      if (hasStk) reqChk(glReqT({ br: { [n]: v.b } }, n), 1);
+      return;
+    }
     sure('«' + n + '» في مجموعة أخرى. دمج المجموعتين؟', 'دمج', false).then(y => { if (y) glDo('تم دمج المجموعتين', () => glMerge(g, o)); });
   });
   chipsR(); glTyR();
 }
 function glMOk() {
+  const n = $('gmn').value.trim();
+  if (!n) return toast('اكتب اسم الموديل');
   if (!GS.t.length) return toast('اختر نوع زجاج واحداً على الأقل');
-  finish({ n: $('gmn').value.trim(), b: FS.v.brand || '', t: GS.t.slice() });
+  finish({ n, b: FS.v.brand || '', t: GS.t.slice() });
 }
 function glMerge(a, b) {   // دمج المجموعة b في a: الأعداد تُجمع، والمستويات والحد والسعر لا تضيع
   S.items = S.items.filter(i => {
     if (i.sec != 'glass' || i.gid != b.id) return true;
-    const t = gitem(a.id, i.ty); if (!t) { i.gid = a.id; return true; }
+    const t = gitem(a.id, i.ty); if (!t) { i.gid = a.id; touch(i); return true; }
     t.stock = t.stock || {}; for (const m in (i.stock || {})) t.stock[m] = (t.stock[m] || 0) + i.stock[m];
     if (i.lv) { t.lv = t.lv || {}; Object.assign(t.lv, i.lv); }
-    if (t.min == null && i.min != null) t.min = i.min; if (!t.price && i.price) t.price = i.price; return false;
+    if (t.min == null && i.min != null) t.min = i.min; if (!t.price && i.price) t.price = i.price; touch(t); return false;
   });
-  b.models.forEach(m => a.models.push(m)); if (b.br) a.br = Object.assign(a.br || {}, b.br); if (b.ty) a.ty = Object.assign(a.ty || {}, b.ty);
+  b.models.forEach(m => { if (!a.models.some(x => nz(x) == nz(m))) a.models.push(m); });
+  if (b.br) a.br = Object.assign(a.br || {}, b.br); if (b.ty) a.ty = Object.assign(a.ty || {}, b.ty);
   S.gg = S.gg.filter(x => x != b);
 }
 function glRm(gid) {
   if (!can('del')) return toast('الحذف للمدير فقط');
-  const g = S.gg.find(x => x.id == gid);
-  ask('حذف موديل من المجموعة', [{ k: 'm', l: 'الموديل', t: 'sel', o: g.models, v: g.models[0] }], 'حذف', true).then(v => {
+  const g = S.gg.find(x => x.id == gid); if (!g) return;
+  const pick = g.models.length === 1
+    ? Promise.resolve({ m: g.models[0] })
+    : ask('حذف موديل من المجموعة', [{ k: 'm', l: 'الموديل', t: 'sel', o: g.models, v: g.models[0] }], 'حذف', true);
+  pick.then(v => {
     if (!v) return; if (!can('del')) return toast('الحذف للمدير فقط');
-    sure('حذف «' + v.m + '» ؟', 'حذف').then(y => {
+    sure('حذف «' + v.m + '»' + (g.models.length === 1 ? ' مع مخزونه' : '') + ' ؟', 'حذف').then(y => {
       if (!y) return;
       commit('تم حذف الموديل', () => {
         const oldItems = S.items.filter(i => i.sec == 'glass' && i.gid == gid).map(i => JSON.parse(JSON.stringify(i))), tyM = g.ty && g.ty[v.m], brM = g.br && g.br[v.m];
@@ -301,8 +384,11 @@ function glRm(gid) {
         S.items.filter(i => i.sec == 'glass' && i.gid == gid).forEach(i => { delete (i.stock || {})[v.m]; if (i.lv) delete i.lv[v.m]; });
         const now = Date.now(), last = !g.models.length, nid = last ? gid : uid();
         const its = last ? oldItems : oldItems.map(it => ({ ...it, id: uid(), gid: nid, stock: it.stock && it.stock[v.m] !== undefined ? { [v.m]: it.stock[v.m] } : {}, lv: it.lv && it.lv[v.m] ? { [v.m]: it.lv[v.m] } : undefined })).filter(it => Object.keys(it.stock).length || it.lv);
-        S.trash.push({ id: uid(), coll: 'gg', obj: { ...g, id: nid, models: [v.m], br: brM ? { [v.m]: brM } : undefined, ty: tyM ? { [v.m]: tyM } : undefined, _it: its }, label: 'أنتي كاس: ' + v.m + (last ? ' (مع مخزونه)' : ' (من مجموعة)'), t: now });
+        const lbl = 'أنتي كاس: ' + v.m + (last ? ' (مع مخزونه)' : ' (من مجموعة)');
+        S.trash.push({ id: uid(), coll: 'gg', obj: { ...g, id: nid, models: [v.m], br: brM ? { [v.m]: brM } : undefined, ty: tyM ? { [v.m]: tyM } : undefined, _it: its }, label: lbl, t: now, by: S.me || '' });
+        if (typeof logAct == 'function') logAct('حذف', lbl);
         if (last) { S.gg = S.gg.filter(x => x != g); S.items = S.items.filter(i => !(i.sec == 'glass' && i.gid == gid)); }
+        else { S.items = S.items.filter(i => !(i.sec == 'glass' && i.gid == gid && !gShow(g, i.ty))); }
       });
     });
   });
@@ -357,6 +443,7 @@ function buyG(id, j) {
         if (x.n > 0) { r.stock[x.m] = mval(r, x.m) + x.n; delete r.lv[x.m]; parts.push(x.m + ' +' + x.n); }
         else if (x.l) { r.lv[x.m] = x.l; delete r.stock[x.m]; parts.push(x.m + ' ← ' + (lvLbl[x.l] || x.l)); }
       });
+      glStpFix(r, g);
       touch(r, 1);
       if (typeof rcLogIn == 'function' && parts.length) rcLogIn('glass', g.id + '|' + ty, g.id + '|' + ty, 'أنتي كاس ' + ty + ': ' + ms.join(' / '), parts.join('، '));
     });
