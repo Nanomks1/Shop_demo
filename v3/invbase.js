@@ -7,7 +7,12 @@ const find = id => S.items.find(i => i.id == id);
 const ph = () => S.items.filter(i => i.sec == 'phones' && !i.sold);
 const lim = k => S.cfg[k] ?? DL0[k];
 const ci = v => Math.max(0, Math.floor(+dg(v) || 0));
-const fmtPr = p => { p = dg(p ?? '').trim(); return !p ? '' : /^\d+(\.\d+)?$/.test(p) ? p + ' درهم' : p; };
+const fmtPr = p => {
+  p = dg(p ?? '').replace(/٫/g, '.').trim();
+  if (!p) return '';
+  const n = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(p) ? p.replace(/,/g, '') : p.replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(n) ? n + ' درهم' : p;
+};
 /* فصل وقت التعديل العام (at) عن وقت تأكيد الجولة اليومية (cf) */
 const cfTime = x => (x && (x.cf || x.at)) || 0;
 const touch = (i, cf) => {
@@ -144,14 +149,19 @@ const sortToolbarHtml = s => {
     + `</div></div>`;
 };
 const secPanel = (s, tagsHtml) => `<div class="sec-panel"><div class="sec-tags">${tagsHtml}</div>${sortToolbarHtml(s)}</div>`;
-/* شريط علوي موحّد لكل الأقسام: حقل بحث + زر «+» مربّع (بدل زر الإضافة العريض) */
-const secAdd = (fn, what) => `<div class="stop"><input type="search" id="ssq" placeholder="ابحث عن ${what}" value="${esc(V.sq || '')}" oninput="ssq(this.value)" aria-label="بحث"><button type="button" class="addb" onclick="${fn}" aria-label="إضافة ${what}">${ic('plus')}</button></div>`;
+/* شريط علوي موحّد لكل الأقسام: حقل بحث + زر مسح ✕ + زر «+» مربّع */
+const secAdd = (fn, what) => `<div class="stop"><div class="q-wrap f1"><input id="ssq" placeholder="ابحث عن ${what}" value="${esc(V.sq || '')}" oninput="ssq(this.value)" aria-label="بحث"><button id="ssq_clr" type="button" class="q-clr" ${V.sq ? '' : 'hidden'} onclick="ssqClr()" aria-label="مسح البحث">✕</button></div><button type="button" class="addb" onclick="${fn}" aria-label="إضافة ${what}">${ic('plus')}</button></div>`;
 const sqOk = h => !V.sq || nzHit(h, V.sq);   // h = نص مُطبَّع بـ nz()
 function ssq(v) {   // يحدّث القائمة فقط (#slist) فلا يضيع التركيز على الحقل
   V.sq = v;
+  const c = $('ssq_clr'); if (c) c.hidden = !String(v || '').trim();
   const e = $('slist'), r = typeof VW.sec == 'function' ? VW.sec() : null; if (!e || !r) return;
   const d = document.createElement('div'); d.innerHTML = r.h;
   const n = d.querySelector('#slist'); if (n) e.innerHTML = n.innerHTML;
+}
+function ssqClr() {
+  const i = $('ssq'); if (i) { i.value = ''; i.focus(); }
+  ssq('');
 }
 const emptyBox = (title, sub) => `<div class="empty-state"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 function soSet(s, k) { upd(() => { S.cfg.so = S.cfg.so || {}; S.cfg.so[s] = k; }); }
@@ -192,6 +202,7 @@ function chipsR() {
   const condHtml = FS.cond ? `<label>الحالة</label><div>${['جديد', 'مستعمل'].map(c => `<button type="button" class="tag ${FS.v.cond == c ? 'on' : ''}" onclick="FS.v.cond='${c}';chipsR()">${c}</button>`).join('')}</div>` : '';
   b.innerHTML = topDefs.map(d => chipGroupHtml(d, canTg)).join('') + (b2 ? '' : condHtml);
   if (b2) b2.innerHTML = botDefs.map(d => chipGroupHtml(d, canTg)).join('') + condHtml;
+  if (FS.add) setTimeout(() => { const el = $('chn'); if (el) el.focus(); }, 30);
   fxR();
 }
 function chPick(g, j) {
@@ -206,7 +217,17 @@ function chPick(g, j) {
 function chOk(g) {
   if (!can('tags')) return toast('للمدير فقط');
   const t = ($('chn').value || '').trim();
-  if (t) { if (!S.tags[g].includes(t)) { S.tags[g].push(t); if (g == 'brand') autoBc(t); tagFix(); } FS.v[g] = t; save(); }
+  if (t) {
+    const ex = (S.tags[g] || []).find(x => TKEY(x) == TKEY(t));
+    if (ex) FS.v[g] = ex;
+    else {
+      S.tags[g].push(t);
+      if (g == 'brand') autoBc(t);
+      tagFix();
+      FS.v[g] = (S.tags[g] || []).find(x => TKEY(x) == TKEY(t)) || t;
+    }
+    save();
+  }
   FS.add = ''; chipsR();
 }
 const fxKey = () => FS.fxSec == 'acc' ? FS.v.kind : FS.fxSec == 'phones' ? FS.v.brand : '';
@@ -214,6 +235,7 @@ function fxR() {
   const b = $('fx'); if (!b) return;
   const canFx = can('fields') || can('tags');
   b.innerHTML = fxList(FS.fxSec, fxKey()).map(f => { const v = [].concat(FS.fx[f.id] || []); return `<label>${esc(f.name)}</label><div>${f.opts.map((o, j) => `<button type="button" class="tag ${v.includes(o) ? 'on' : ''}" onclick="fxT('${f.id}',${j})">${esc(o)}</button>`).join('')}${!canFx ? '' : FS.fxA == f.id ? `<span class="row2"><input id="fxn" placeholder="خيار جديد"><button type="button" class="btn sm" onclick="fxN('${f.id}')">إضافة</button></span>` : `<button type="button" class="tag" onclick="FS.fxA='${f.id}';fxR()">+ جديد</button>`}</div>`; }).join('');
+  if (FS.fxA) setTimeout(() => { const el = $('fxn'); if (el) el.focus(); }, 30);
 }
 function fxT(id, j) { const f = S.fields.find(x => x.id == id), o = f.opts[j], a = [].concat(FS.fx[id] || []); FS.fx[id] = f.multi ? (a.includes(o) ? a.filter(x => x != o) : [...a, o]) : (a[0] == o ? '' : o); fxR(); }
 function fxN(id) {

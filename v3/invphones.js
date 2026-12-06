@@ -7,11 +7,22 @@
    ترتيب الحد: حد الموديل الخاص ← حد الماركة (إن وُضع) ← فئة السعر ← الحد العام */
 const PT0 = [['أزرار / بسيطة', 400, 6], ['اقتصادية', 2000, 5], ['متوسطة', 4500, 3], ['عالية', 1e9, 2]];
 const ptCfg = () => (Array.isArray(S.cfg.pt) && S.cfg.pt.length == 4 ? S.cfg.pt : PT0);
-const phPrice = p => { const m = String(p ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+(?:[.,]\d+)?/); return m ? +m[0].replace(',', '.') : 0; };
+const phPrice = p => {
+  const t = dg(p ?? '').replace(/[٬\s]/g, '').replace(/٫/g, '.');
+  const m = t.match(/\d[\d.,]*/);
+  if (!m) return 0;
+  let s = m[0];
+  s = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+  return parseFloat(s.replace(/[^\d.]/g, '')) || 0;
+};
 const phKey = i => [i.brand, nz(i.name), i.ram || '', i.cap || '', i.cond || 'جديد'].join('|');
 const phGK = i => i.cond == 'مستعمل' ? phKey(i) + '|' + i.id : phKey(i);   // مفتاح البطاقة: المستعمل بطاقة مستقلة لكل جهاز
-/* المستعمل: العدد 0 = مباع (يخرج من القوائم والجرد والباركود)، وأي عدد > 0 يلغي علامة البيع */
-const phSoldFix = i => { if (i && i.sec == 'phones' && i.cond == 'مستعمل') { if ((+i.cnt || 0) <= 0) i.sold = i.sold || Date.now(); else delete i.sold; } };
+/* المستعمل: العدد 0 = مباع (يخرج من القوائم والجرد والباركود)، وأي عدد > 0 أو «جديد» يلغي علامة البيع */
+const phSoldFix = i => {
+  if (!i || i.sec != 'phones') return;
+  if (i.cond == 'مستعمل') { if ((+i.cnt || 0) <= 0) i.sold = i.sold || Date.now(); else delete i.sold; }
+  else delete i.sold;
+};
 /* تنبيه IMEI مكرر (خيار المدير im): يبحث في المخزون والصيانة وسجل شراء المستعمل ولا يمنع الحفظ */
 function phImeiDup(imei, selfId, ignoreUsed) {
   const T = String(imei || '').split(/[\s·,،]+/).map(nz).filter(t => t.length >= 6);
@@ -26,8 +37,8 @@ function phImeiDup(imei, selfId, ignoreUsed) {
 function phStpFix(i) {
   if (!i || i.sec != 'phones' || i.cond == 'مستعمل' || !i.stp || !phx('sx')) return;
   const its = ph().filter(x => phKey(x) == phKey(i)); if (!its.length || !its.every(x => x.stp)) return;
-  const n = its.reduce((t, x) => t + (+x.cnt || 0), 0);
-  if (n > (+its[0].stpN || 0)) its.forEach(x => { x.stp = 0; delete x.stpN; });
+  const n = its.reduce((t, x) => t + (+x.cnt || 0), 0), mxStp = Math.max(...its.map(x => +x.stpN || 0));
+  if (n > mxStp) its.forEach(x => { x.stp = 0; delete x.stpN; });
 }
 function phGroupsOf(arr) {
   const m = new Map();
@@ -37,7 +48,11 @@ function phGroupsOf(arr) {
     g.items.push(i); g.tot += av(i); g.cnt += +i.cnt || 0; g.rs += rsQ(i);
     if (!g.price && i.price) g.price = i.price; if ((i.at || 0) > g.at) g.at = i.at;
   });
-  return [...m.values()].map(g => { const pr = g.items.filter(x => x.price).sort((a, b) => ((+b.cnt || 0) > 0) - ((+a.cnt || 0) > 0) || (b.at || 0) - (a.at || 0))[0]; g.price = pr ? pr.price : ''; g.stp = g.items.every(x => x.stp) && g.cnt <= (+g.items[0].stpN || 0); g.rsOld = g.items.some(rsOld); return g; });
+  return [...m.values()].map(g => {
+    const pr = g.items.filter(x => x.price).sort((a, b) => ((+b.cnt || 0) > 0) - ((+a.cnt || 0) > 0) || (b.at || 0) - (a.at || 0))[0];
+    const mxStp = Math.max(...g.items.map(x => +x.stpN || 0));
+    g.price = pr ? pr.price : ''; g.stp = g.items.every(x => x.stp) && g.cnt <= mxStp; g.rsOld = g.items.some(rsOld); return g;
+  });
 }
 let PGC = { v: -1, n: -1, m: null };
 function phGMap() {
@@ -137,7 +152,7 @@ function phLimEd(id) {
   const g = phGroup(i), o = (S.cfg.pm || {})[g.key] || {}, T = ptCfg(), AU = 'تلقائي (حسب السعر)';
   ask('الحد لهذا الموديل: ' + g.brand + ' ' + g.name, [
     { k: 't', l: 'الفئة', t: 'sel', o: [AU, ...T.map(x => x[0])], v: o.t != null && T[o.t] ? T[o.t][0] : AU },
-    { k: 'l', l: 'أو حد خاص بهذا الموديل (فارغ = حسب الفئة)', t: 'number', v: o.l ?? '' }
+    { k: 'l', l: 'أو حد خاص بهذه الفئة/الموديل (فارغ = حسب الفئة)', t: 'number', v: o.l ?? '' }
   ]).then(v => {
     if (!v) return;
     upd(() => {
@@ -242,6 +257,8 @@ function phView() {
   else if (V.f == 4) a = a.filter(g => !g.price);
   else if (V.pb) a = a.filter(g => g.brand == V.pb);
   if (V.sq) a = a.filter(g => g.items.some(i => sqOk(nzOf(i, nzText))));
+  const allHit = V.sq && !a.length && (V.f || V.pb) ? G.filter(g => g.items.some(i => sqOk(nzOf(i, nzText)))).length : 0;
+  const hint = allHit ? `<div class="card row2"><span class="f1 m">${arCnt(allHit, 'نتيجة مطابقة', 'نتيجتان مطابقتان', 'نتائج مطابقة', 'نتيجة مطابقة')} في «الكل»</span><button class="btn s sm" onclick="V.f=0;V.pb='';render()">البحث في الكل</button></div>` : '';
   const pg = pgSlice('ph', a);
   const tagsHtml = `<button class="tag ${!V.f && !V.pb ? 'on' : ''}" onclick="V.f=0;V.pb='';render()">الكل (${G.length} · ${arCnt(totPcs, 'قطعة', 'قطعتان', 'قطع')})</button>`
     + `<button class="tag ${V.f == 1 ? 'on' : ''}" onclick="V.f=1;V.pb='';render()">يحتاج شراء (${lowCnt})</button>`
@@ -253,7 +270,7 @@ function phView() {
     t: 'الهواتف',
     h: secAdd('phAdd()', 'هاتف')
       + secPanel('phones', tagsHtml)
-      + '<div id="slist">' + (pg.items.map(g => g.cond == 'مستعمل' ? phUCard(g) : phGCard(g)).join('') + pg.more || emptyBox('لا توجد هواتف مطابقة', 'جرّب كلمة أخرى أو اضغط على زر «+» في الأعلى لإضافة هاتف جديد')) + '</div>'
+      + '<div id="slist">' + (pg.items.map(g => g.cond == 'مستعمل' ? phUCard(g) : phGCard(g)).join('') + pg.more || (emptyBox('لا توجد هواتف مطابقة', 'جرّب كلمة أخرى أو اضغط على زر «+» في الأعلى لإضافة هاتف جديد') + hint)) + '</div>'
   };
 }
 /* اقتراح الأنتي كاس والبوشيط تلقائياً لحظة بيع هاتف */
@@ -263,17 +280,23 @@ function phGlassModel(g, i) {
   return g.models.find(m => ok(m) && (nz(m) == nm || nz(m) == full))
     || g.models.find(m => { const x = nz(m); return ok(m) && x.length >= 2 && full.endsWith(x) && (!!(g.br || {})[m] || !/^\d{1,2}$/.test(x)); });   // اسم رقمي قصير بلا ماركة (13) لا يطابق بالنهاية فقط
 }
-const phMatchGlass = i => S.gg.find(g => phGlassModel(g, i));
-function phMatchCase(i) {   // اسم البوشيط يطابق الهاتف بكلمات كاملة (13 لا يطابق داخل 113 ولا Note 13 بالأرقام القصيرة)
+const phMatchGlasses = i => S.gg.filter(g => phGlassModel(g, i));
+const phMatchGlass = i => phMatchGlasses(i)[0];
+function phMatchCase(i) {   // اسم البوشيط أو «يناسب أيضاً» يطابق الهاتف بكلمات كاملة (13 لا يطابق داخل 113)
   const nm = nz(i.name), full = nz(i.brand + ' ' + i.name), toks = gTok(i.brand + ' ' + i.name);
-  return S.items.filter(c => { if (c.sec != 'case') return false; const x = nz(c.name); if (!x) return false; if (x == nm || x == full) return true; return x.length >= 2 && !/^\d{1,2}$/.test(x) && full.endsWith(x) && gSeq(toks, gTok(c.name)); });
+  const hit = s => {
+    const x = nz(s); if (!x) return false;
+    if (x == nm || x == full) return true;
+    return x.length >= 2 && !/^\d{1,2}$/.test(x) && full.endsWith(x) && gSeq(toks, gTok(s));
+  };
+  return S.items.filter(c => c.sec == 'case' && (hit(c.name) || (Array.isArray(c.cp) && c.cp.some(hit))));
 }
 function phAcc(id) { phUpR(id); sheetOpen(() => { }); }
 function phUpR(id) {
   const i = find(id); if (!i) return;
-  const g = phMatchGlass(i), cs = phMatchCase(i), T = GT();
+  const gs = phMatchGlasses(i), cs = phMatchCase(i), T = GT();
   let h = `<div class="bar"></div><h3>${I('shield')} ملحقات ${esc(i.brand + ' ' + i.name)}</h3><p class="m">اخصم ما أخذه الزبون مع هذا الهاتف:</p>`;
-  if (g) {
+  gs.forEach(g => {
     const mName = phGlassModel(g, i) || g.models[0];
     const mk = Math.max(0, g.models.indexOf(mName));
     h += `<div class="card"><b>${I('shield')} أنتي كاس مطابق: ${esc(g.models.join(' / '))}</b>`
@@ -285,7 +308,7 @@ function phUpR(id) {
             : [['a', `<bdi>${T.a}+</bdi>`], ['b', `<bdi>${T.b}+</bdi>`], ['c', `<bdi>${T.c}+</bdi>`], ['y', 'قليل'], ['r', 'نفد']].map(([l, lb]) => `<button class="tag ${lv == l ? 'on' : ''}" style="margin:0;padding:4px 8px;font-size:var(--t-xs)" onclick="glLv('${g.id}',${j},${mk},'${l}');phUpR('${id}')">${lb}</button>`).join(''))
           + `</div></div>`;
       }).join('') + `</div>`;
-  }
+  });
   if (cs.length) {
     cs.forEach(c => {
       h += `<div class="card"><b>${I('box')} بوشيط: ${esc(c.name)} (${csGSummaryTxt(c)}${c.price ? ' · ' + esc(fmtPr(c.price)) : ''})</b><div class="cs-chips">`
@@ -293,7 +316,7 @@ function phUpR(id) {
         + `</div></div>`;
     });
   }
-  if (!g && !cs.length) h += '<p class="m">لا يوجد أنتي كاس أو بوشيط مطابق لهذا الموديل في المخزون.</p>';
+  if (!gs.length && !cs.length) h += '<p class="m">لا يوجد أنتي كاس أو بوشيط مطابق لهذا الموديل في المخزون.</p>';
   h += `<div class="acts"><button class="btn" onclick="finish(null)">تم / إغلاق</button></div>`;
   $('sh').innerHTML = h;
 }
@@ -303,6 +326,9 @@ function phC(id, d) {
   if (d < 0 && i.cnt <= 0) return toast('العدد 0 بالفعل: لا توجد قطع للبيع');
   commit(d < 0 ? 'بيع ' + i.brand + ' ' + i.name + ' (−1)' : 'إضافة ' + i.brand + ' ' + i.name + ' (+1)', () => { i.cnt = Math.max(0, i.cnt + d); phSoldFix(i); if (d > 0) phStpFix(i); touch(i, jlAutoCf()); });
   if (d > 0) return reqChk(phReqT(i));
+  if (d < 0 && !SH && phx('ac') && V.v != 'jl' && (phMatchGlasses(i).length || phMatchCase(i).length)) {
+    setTimeout(() => { if (!SH && find(id)) phAcc(id); }, 180);
+  }
 }
 /* الإضافة: ابحث أولاً، فإن وُجد الهاتف أضف الكمية بدل إعادة الكتابة */
 let PQ = '';
@@ -311,8 +337,8 @@ function phAdd() {
   sheetOpen(v => phDone(v, PR)); phF('');
 }
 function phF(q) {
-  PQ = q.trim(); const n = nz(q), m = ph().filter(i => i.cond != 'مستعمل' && (!n || nzHit(nz(i.brand + i.name + i.color + i.ram + i.cap), q, n))).sort((a, b) => b.at - a.at).slice(0, 8);
-  $('pr').innerHTML = m.map(i => `<button class="card row2" onclick="phPick('${i.id}')"><b>${esc(i.brand + ' ' + i.name)}</b><span class="m">${esc([i.color, i.cap].filter(Boolean).join(' · '))} · ${i.cnt}</span></button>`).join('') + `<button class="btn" onclick="phForm({name:PQ})">+ هاتف جديد${PQ ? ' «' + esc(PQ) + '»' : ''}</button>`;
+  PQ = q.trim(); const n = nz(q), m = ph().filter(i => i.cond != 'مستعمل' && (!n || nzHit(nz([i.brand, i.name, i.color, i.ram, i.cap].filter(Boolean).join(' ')), q, n))).sort((a, b) => b.at - a.at).slice(0, 8);
+  $('pr').innerHTML = m.map(i => `<button class="card row2" onclick="phPick('${i.id}')"><b>${esc(i.brand + ' ' + i.name)}</b><span class="m">${esc([i.color, i.ram, i.cap].filter(Boolean).join(' · '))} · ${i.cnt}</span></button>`).join('') + `<button class="btn" onclick="phForm({name:PQ})">+ هاتف جديد${PQ ? ' «' + esc(PQ) + '»' : ''}</button>`;
 }
 function phPick(id) {
   const i = find(id); PR = i;
@@ -321,6 +347,11 @@ function phPick(id) {
 function phAddQty() { const n = ci($('pa').value); if (!n) return toast('اكتب عدداً أكبر من صفر'); finish({ add: n }); }
 function phEd(id) { const r = find(id); $('sh').innerHTML = ''; sheetOpen(v => phDone(v, r)); phForm(r); }
 function phForm(rec) {
+  if (!rec.id && !rec.brand && rec.name) {
+    const raw = rec.name.trim(), ws = raw.split(/\s+/);
+    const br = ws.length ? [...S.tags.brand].sort((a, b) => b.length - a.length).find(b => nz(ws[0]) == nz(b)) : '';
+    if (br) rec = { ...rec, brand: br, name: ws.slice(1).join(' ').trim() };
+  }
   PR = rec; const ed = !!rec.id;
   fsInit([['brand', 'الماركة'], ['color', 'اللون', () => shown('phones', 'color')], ['ram', 'RAM', () => shown('phones', 'ram')], ['cap', 'السعة', () => shown('phones', 'cap')]],
     { brand: rec.brand || '', color: rec.color || '', ram: rec.ram || '', cap: rec.cap || '', cond: rec.cond || 'جديد' }, 'phones', rec, shown('phones', 'cond'));
@@ -346,7 +377,7 @@ function phDone(v, r) {
   if (!v) return;
   if (v.add === undefined && v.imei && phx('im') && !v._ok) {
     const dupIm = phImeiDup(v.imei, r && r.id, v.usSrc);
-    if (dupIm) { sure('رقم IMEI هذا موجود مسبقاً في ' + dupIm + '. هل تتابع الحفظ؟', 'متابعة', false).then(y => { if (y) phDone({ ...v, _ok: 1 }, r); else setTimeout(() => { sheetOpen(x => phDone(v.usSrc ? { ...x, usSrc: v.usSrc } : x, r)); phForm({ ...(r || {}), ...v }); }, 220); }); return; }
+    if (dupIm) { setTimeout(() => sure('رقم IMEI هذا موجود مسبقاً في ' + dupIm + '. هل تتابع الحفظ؟', 'متابعة', false).then(y => { if (y) phDone({ ...v, _ok: 1 }, r); else setTimeout(() => { sheetOpen(x => phDone(v.usSrc ? { ...x, usSrc: v.usSrc } : x, r)); phForm({ ...(r || {}), ...v }); }, 220); }), 220); return; }
   }
   delete v._ok; const more = v._more; delete v._more;
   if (v.add !== undefined) { commit('أُضيفت الكمية', () => { r.cnt += v.add; phStpFix(r); touch(r, 1); }); reqChk(phReqT(r), 1); return; }
@@ -360,6 +391,7 @@ function phDone(v, r) {
         if (mg) {
           mg.cnt += v.cnt; if (v.price && can('price')) mg.price = v.price;
           if (v.imei) mg.imei = mg.imei ? (mg.imei.includes(v.imei) ? mg.imei : mg.imei + ' · ' + v.imei) : v.imei;
+          if (r.code && !mg.code) mg.code = r.code;
           if (rsL(r).length) mg.res = [...rsL(mg), ...rsL(r)];
           phStpFix(mg); touch(mg, 1); S.items.splice(S.items.indexOf(r), 1);
         } else { Object.assign(r, v); phSoldFix(r); if (cntChg) { phStpFix(r); touch(r, 1); } else { r.by = S.me; if (jlAutoCf()) r.cf = Date.now(); } }
@@ -376,13 +408,20 @@ function phDone(v, r) {
   const code = r && r.code || '', d = v.cond == 'مستعمل' ? null : ph().find(i => i.brand == v.brand && nz(i.name) == nz(v.name) && i.color == v.color && i.ram == v.ram && i.cap == v.cap && (i.cond || 'جديد') == (v.cond || 'جديد'));
   commit(d ? 'أُضيفت الكمية للموجود' : 'تمت الإضافة', () => {
     if (d) { d.cnt += v.cnt; if (v.price && can('price')) d.price = v.price; if (v.imei) d.imei = d.imei ? (d.imei.includes(v.imei) ? d.imei : d.imei + ' · ' + v.imei) : v.imei; if (code && !d.code) d.code = code; if (v.x) d.x = { ...(d.x || {}), ...v.x }; phStpFix(d); touch(d, 1); }
-    else { const o = { id: uid(), sec: 'phones', ...v }; if (code) o.code = code; touch(o, 1); S.items.push(o); }
+    else { const o = { id: uid(), sec: 'phones', ...v }; if (code) o.code = code; phSoldFix(o); touch(o, 1); S.items.push(o); }
   });
+  if (v.cnt > 0) reqChk(phReqT(v), 1);
   if (more == 2) setTimeout(() => { sheetOpen(x => phDone(x, PR)); phForm({ brand: v.brand, name: v.name, color: v.color, ram: v.ram, cap: v.cap, cond: v.cond, price: v.price, cnt: 1 }); }, 350);
   else if (more) setTimeout(phAdd, 350);
-  else if (v.cnt > 0) reqChk(phReqT(v), 1);
 }
-function phDelF(id) { finish(null); setTimeout(() => { const i = find(id); if (i) del('items', id, i.brand + ' ' + i.name); }, 450); }
+function phDelF(id) {
+  finish(null);
+  setTimeout(() => {
+    const i = find(id); if (!i) return;
+    const lbl = i.brand + ' ' + i.name + (rsQ(i) > 0 ? ' (⚠ محجوز ' + rsQ(i) + ')' : '');
+    del('items', id, lbl);
+  }, 450);
+}
 /* الحجز: قائمة الحجوزات + حجز جديد + تسليم/إلغاء */
 function phRs(id) { sheetOpen(rsCb); rsList(id); }
 function rsList(id) {
@@ -409,12 +448,15 @@ function rsCb(v) {
 /* سجل الحركات (آخر 20 حركة للهواتف والإكسسوارات ذات العدد) + دمج الوسوم المكررة عند الإقلاع */
 const LGB = {}; let LGI = 0;
 function lgScan() {
+  const busy = typeof SYS != 'undefined' && SYS.busy;
   S.items.forEach(i => {
     if (i.sec != 'phones' && i.sec != 'acc') return; const t = typeof i.cnt == 'number' ? i.cnt : null; if (t === null) return;
-    if (!(i.id in LGB)) { LGB[i.id] = t; if (LGI && t > 0 && !(i.log && i.log.length)) i.log = [[i.at || Date.now(), i.by || S.me || '', t, t]]; return; }
+    if (!(i.id in LGB)) { LGB[i.id] = t; if (LGI && !busy && t > 0 && !(i.log && i.log.length)) i.log = [[i.at || Date.now(), i.by || S.me || '', t, t]]; return; }
     if (LGB[i.id] === t) return;
-    const last = (i.log || []).slice(-1)[0];
-    if (!last || last[3] !== t) i.log = [...(i.log || []), [i.at || Date.now(), i.by || S.me || '', t - LGB[i.id], t]].slice(-20);
+    if (!busy) {
+      const last = (i.log || []).slice(-1)[0];
+      if (!last || last[3] !== t) i.log = [...(i.log || []), [i.at || Date.now(), i.by || S.me || '', t - LGB[i.id], t]].slice(-20);
+    }
     LGB[i.id] = t;
   });
 }
@@ -440,7 +482,7 @@ function tagFix() {
 HK.save.push(() => { lgScan(); S.items.forEach(i => { delete i._nz; delete i._nzV; }); });
 tagFix(); lgScan(); LGI = 1;
 /* ---- خيارات القسم القابلة للتشغيل/الإيقاف من إعدادات المدير (صفحة st_phx) ---- */
-const PXD = { s1: 0, sp: 1, dm: 1, sx: 0, rc: 1, np: 1, im: 1, rd: 1, mo: 1 };
+const PXD = { s1: 0, sp: 1, dm: 1, sx: 0, rc: 1, np: 1, im: 1, rd: 1, mo: 1, ac: 0 };
 const phx = k => { const v = (S.cfg.phx || {})[k]; return v === undefined ? PXD[k] : v; };
 const PXL = [
   ['s1', 'بيع بنقرة واحدة على دائرة اللون (مع تراجع؛ الإضافة من نافذة الموديل)'],
@@ -451,7 +493,8 @@ const PXL = [
   ['np', 'شريحة «بدون سعر (X)» في شاشة الهواتف (تظهر فقط عند وجود هواتف بلا سعر)'],
   ['im', 'تنبيه عند إدخال IMEI مسجّل مسبقاً في المخزون أو الصيانة أو شراء المستعمل (مع إمكانية المتابعة)'],
   ['rd', 'إظهار تفاصيل الحجز (الزبون والرقم والمدة) وزر التسليم/الإلغاء داخل نافذة الموديل'],
-  ['mo', 'ترتيب بطاقات الموديل الواحد بحسب RAM ثم السعة، وإظهار الألوان المتوفرة قبل الصفرية']
+  ['mo', 'ترتيب بطاقات الموديل الواحد بحسب RAM ثم السعة، وإظهار الألوان المتوفرة قبل الصفرية'],
+  ['ac', 'فتح نافذة الملحقات (أنتي كاس / بوشيط) تلقائياً بعد بيع هاتف (−1)']
 ];
 function phxTog(k) { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.cfg.phx = S.cfg.phx || {}; S.cfg.phx[k] = phx(k) ? 0 : 1; }); }
 VW.st_phx = () => ({ t: 'خيارات الهواتف', h: '<p class="m">اضغط على الخيار لتشغيله أو إيقافه.</p>' + PXL.map(([k, l]) => row(l, `phxTog('${k}')`, phx(k) ? 'مفعّل ✓' : 'متوقف')).join('') });
