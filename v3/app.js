@@ -2,12 +2,18 @@
    app.js — الإقلاع فقط (يبدأ التطبيق ويستعيد البيانات)
    يُحمَّل آخر ملف.
    ============================================================ */
-
 /* ---------- الإقلاع ---------- */
 $('bk').innerHTML = ic('back'); $('srb').innerHTML = ic('search'); $('lkb').innerHTML = I('lock'); $('syb').innerHTML = I('cloud');
-S.trash = S.trash.filter(t => Date.now() - t.t < trashDays() * 864e5);
+{
+  const trN = (S.trash || []).length;
+  S.trash = (S.trash || []).filter(t => t && t.t && Date.now() - t.t < trashDays() * 864e5);
+  if (S.trash.length !== trN) save();
+}
 try { navigator.storage.persist(); } catch (e) { }
 startHistory();
+HK.render.push(() => {
+  if (scrollY < 24 || (S.cfg && S.cfg.hh === 0)) document.documentElement.classList.remove('hh');
+});
 render();
 function boot2() {
   if (!S.users.length) { admSet(true); setup(); }
@@ -41,8 +47,13 @@ imgInit();
 (function () {
   let y = scrollY;
   addEventListener('scroll', () => {
-    const c = scrollY, d = c - y, el = document.documentElement; y = c;
+    const el = document.documentElement;
+    if (S.cfg && S.cfg.hh === 0) { el.classList.remove('hh'); y = scrollY; return; }
+    const c = Math.max(0, scrollY), d = c - y; y = c;
     const ov = $('ov'); if (ov && !ov.hidden) return;
-    if (c < 24 || d < -6) el.classList.remove('hh'); else if (d > 6) el.classList.add('hh');
+    if (c < 24) { el.classList.remove('hh'); return; }
+    const maxY = Math.max(0, el.scrollHeight - innerHeight);
+    if (maxY > 40 && c >= maxY - 12) return;   // تجنّب اهتزاز الترويسة عند الارتداد المطاطي أسفل الشاشة
+    if (d < -6) el.classList.remove('hh'); else if (d > 6) el.classList.add('hh');
   }, { passive: true });
 })();

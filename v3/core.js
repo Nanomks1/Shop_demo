@@ -21,15 +21,19 @@ const agoTxt = (t, pre = 'منذ ') => { if (!t) return ''; const d = Math.max(0
 function prBadge(p, emptyHtml = '') {
   const s = dg(p ?? '').trim();
   if (!s) return emptyHtml;
-  const num = s.replace(/\s*(?:درهم|د\.م|د|dh)\s*$/i, '').trim();
+  const raw = s.replace(/\s*(?:درهم|د\.م|د|dh)\s*$/i, '').replace(/٫/g, '.').trim();
+  const num = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
   if (/^\d+(?:\.\d+)?$/.test(num)) return `<span class="pr-b">${esc(num)}<small>DH</small></span>`;
   return `<span class="pr-b wait">${esc(s)}</span>`;
 }
 function memBadge(ram, cap) {
-  const r = dg(ram || '').replace(/\s*gb\s*/i, '').trim(), c = dg(cap || '').replace(/\s*gb\s*/i, '').trim();
+  const r = dg(ram || '').replace(/\s*(?:gb|جيجا|جيغا)\s*/i, '').trim();
+  const cRaw = dg(cap || '').trim(), hasTb = /tb|تيرا/i.test(cRaw);
+  const c = cRaw.replace(/\s*(?:gb|جيجا|جيغا)\s*/i, '').trim();
   if (!r && !c) return '';
-  if (r && c) return `<span class="mem-b">${esc(r)}<span class="sep">/</span>${esc(c)}<small>GB</small></span>`;
-  return `<span class="mem-b">${esc(r || c)}<small>GB</small></span>`;
+  const unit = hasTb ? '' : '<small>GB</small>';
+  if (r && c) return `<span class="mem-b">${esc(r)}<span class="sep">/</span>${esc(c)}${unit}</span>`;
+  return `<span class="mem-b">${esc(r || c)}${unit}</span>`;
 }
 /* الأيقونات */
 const IC={home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',tool:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',sl:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',back:'<path d="M5 12h14M12 5l7 7-7 7"/>'};
@@ -74,8 +78,8 @@ const LM = [
 ];
 /* ---------- البحث: توحيد الكتابة + قاموس المترادفات (مدمج + إضافات المدير S.cfg.al) ---------- */
 const AL_BASE={'ايفون':'iphone','سامسونج':'samsung','سامسونغ':'samsung','شاومي':'xiaomi','ريدمي':'redmi','ريلمي':'realme','هواوي':'huawei','اوبو':'oppo','فيفو':'vivo','تكنو':'tecno','انفنكس':'infinix','انفينيكس':'infinix','ايتل':'itel','نوكيا':'nokia','بوكو':'poco','هونر':'honor','تايب سي':'typec','تايبسي':'typec','ميكرو':'micro','لايتننق':'lightning','لايتنينج':'lightning','باور بانك':'powerbank','باوربانك':'powerbank','كارت ميموري':'memorycard','ماكس':'max','برو':'pro','بلس':'plus','بلاس':'plus','الترا':'ultra','لايت':'lite','نوت':'note','سي':'c','اس':'s','تي':'t','اكس':'x','ايه':'a','جي':'g','كابل':'cable','كابلو':'cable','كابلات':'cable','câble':'cable','شاحن':'charger','شارجور':'charger','شارجر':'charger','شارجيور':'charger','chargeur':'charger','سماعة':'headset','سماعات':'headset','ecouteur':'headset','écouteur':'headset','اكوتور':'headset','ايربودز':'airpods','بوشيط':'pochette','بوشيت':'pochette','جراب':'pochette','انتي كاس':'glass','انتيكاس':'glass','زجاج':'glass','verre':'glass','فلاشة':'usb','افيشور':'شاشة','ميموار':'memorycard','باتري':'بطارية','تيربو':'charger','يو اس بي':'usb','جالاكسي':'galaxy','جلاكسي':'galaxy','لايتنينغ':'lightning'};
-const nzRaw = s => String(s || '').toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, '').replace(/ة/g, 'ه').replace(/[éèêë]/g, 'e').replace(/[àâä]/g, 'a').replace(/[ôö]/g, 'o').replace(/[îï]/g, 'i').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c');
-const AL_N = (() => { const o = {}; for (const k in AL_BASE) o[nzRaw(k)] = nzRaw(AL_BASE[k]); return o; })();   // القاموس الأساسي بعد التطبيع (ة/ه والحروف المشكّلة)
+const nzRaw = s => String(s || '').toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').replace(/ة/g, 'ه').replace(/گ/g, 'ك').replace(/ڤ/g, 'ف').replace(/پ/g, 'ب').replace(/چ/g, 'ج').replace(/[éèêë]/g, 'e').replace(/[àâä]/g, 'a').replace(/[ôö]/g, 'o').replace(/[îï]/g, 'i').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c');
+const AL_N = (() => { const o = {}; for (const k in AL_BASE) o[nzRaw(k)] = nzRaw(AL_BASE[k]); return o; })();   // القاموس الأساسي بعد التطبيع (ة/ه والحروف المشكّلة والدارجة)
 let _alVer = -1, _alMap = AL_N, _alKeys = Object.keys(AL_N).sort((a, b) => b.length - a.length);
 function nzDict() {
   if (_alVer === ST.ver) return;
@@ -122,9 +126,12 @@ const DEF = {
 let LOAD_BAD = 0;   // 1 = ملف بيانات هذا الجهاز تالف عند الإقلاع (يوقف المزامنة ويعرض استعادة نسخة تلقائية)
 function load(chk) {
   let o = {};
-  try { o = JSON.parse(stRaw() || '{}'); } catch (e) { if (chk) LOAD_BAD = 1; }
+  try {
+    o = JSON.parse(stRaw() || '{}');
+    if (!o || typeof o != 'object' || Array.isArray(o)) { if (chk) LOAD_BAD = 1; o = {}; }
+  } catch (e) { if (chk) LOAD_BAD = 1; o = {}; }
   const d = JSON.parse(JSON.stringify(DEF));
-  return { ...d, ...o, tags: { ...d.tags, ...o.tags }, perm: { ...d.perm, ...o.perm }, cfg: { ...d.cfg, ...o.cfg } };
+  return { ...d, ...o, tags: { ...d.tags, ...(o.tags || {}) }, perm: { ...d.perm, ...(o.perm || {}) }, cfg: { ...d.cfg, ...(o.cfg || {}) } };
 }
 let S = load(1);
 ST.len = (stRaw() || '').length;   // حجم آخر نسخة محفوظة (حرفاً)
@@ -137,7 +144,7 @@ function kvStore(db, store) {
   let p = null;
   const open = () => p || (p = new Promise((res, rej) => {
     const r = indexedDB.open(db, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(store);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(store)) r.result.createObjectStore(store); };
     r.onsuccess = () => res(r.result);
     r.onerror = () => { p = null; rej(r.error); };
   }));
@@ -170,6 +177,7 @@ function imgReplacer(k, v) {
   return v;
 }
 function imgInit() {
+  if (LOAD_BAD || !S.users.length) return;
   let moved = 0;
   [...(S.rp || []), ...(S.used || [])].forEach(r => {
     if (r && r.id && typeof r.img === 'string' && r.img.startsWith('data:image')) {
@@ -177,6 +185,7 @@ function imgInit() {
     }
   });
   MEDIA.all().then(all => {
+    if (LOAD_BAD || !S.users.length) return;
     const valid = new Set([
       ...(S.rp || []).map(r => r && r.id),
       ...(S.used || []).map(u => u && u.id),
@@ -194,14 +203,16 @@ function imgInit() {
       }
     });
     if (moved) save();
-    if (ch) render();
+    const act = (document.activeElement || {}).tagName || '';
+    if (ch && !SH && !/INPUT|TEXTAREA|SELECT/.test(act)) render();
   }).catch(e => errLog('قراءة الصور: ' + (e && e.message || e)));
 }
 /* ---------- الحفظ ---------- */
 function save() {
   try {
     HK.save.forEach(f => { try { f(); } catch (e) { } });
-    try { const n0 = Date.now(); (S.trash || []).forEach(t => { if (t && !t.by && S.me && n0 - t.t < 6e4) t.by = S.me; }); } catch (e) { }   // من حذف (للسجلات الجديدة فقط)
+    const busy = typeof SYS != 'undefined' && SYS.busy;
+    if (!busy) try { const n0 = Date.now(); (S.trash || []).forEach(t => { if (t && !t.by && S.me && n0 - t.t < 6e4) t.by = S.me; }); } catch (e) { }
     const j = JSON.stringify(S, imgReplacer);
     stPut(j); ST.len = j.length;
     try { const th = String((S.cfg || {}).th || ''); if (localStorage.getItem('shopTh') !== th) localStorage.setItem('shopTh', th); } catch (e) { }   // مرآة الثيم لإقلاع بلا وميض
@@ -255,7 +266,7 @@ const needAdm = f => function (...a) {
   ask('تأكيد: رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'تأكيد').then(v => {
     if (!v) return;
     if (!askGate()) return;
-    if (hv(v.p, S.pin)) { TRIES.askpin = null; f.apply(null, a); } else askFail();
+    if (hv(v.p, S.pin)) { TRIES.askpin = null; if (typeof trSave == 'function') trSave(); f.apply(null, a); } else askFail();
   });
 };
 /* ---------- الإشعار ---------- */
@@ -291,9 +302,19 @@ function toast(msg, undo, ms) {
 })();
 /* ---------- التنقل وزر الرجوع ---------- */
 function go(v, p) {
+  const wasSh = SH;
+  if (wasSh) {
+    sugClose(); clearTimeout(DRT);
+    const ov = $('ov'); if (ov) ov.hidden = true;
+    SH = false; ovSyncInert();
+    const r = SHR; SHR = null; SH_PREV = null;
+    HK.hide.forEach(f => { try { f(); } catch (e) { } });
+    if (r) r.res(null);
+  }
   sugClose();
-  V = { v, ...p }; Q = ''; QP = 0; history.pushState({ V }, ''); render();
-  scrollTo(0, 0);
+  V = { v, ...p }; Q = ''; QP = 0;
+  if (wasSh) history.replaceState({ V }, ''); else history.pushState({ V }, '');
+  render(); scrollTo(0, 0);
 }
 addEventListener('popstate', e => {
   const s = e.state || {};
@@ -351,7 +372,13 @@ function draftRestore() {
     const F = draftFields(); if (!F.length || !SHE) return;
     const d = JSON.parse(localStorage.getItem(DRK) || 'null');
     if (!d || d.k != draftKey(F) || Date.now() - d.t > 1800000) return;
-    let n = 0; F.forEach(e => { if (d.v[e.id]) { e.value = d.v[e.id]; n++; } });
+    let n = 0;
+    F.forEach(e => {
+      if (d.v[e.id]) {
+        e.value = d.v[e.id]; n++;
+        try { e.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+      }
+    });
     if (n) { SHD = 1; SHE = 1; toast('استُعيد ما كتبته سابقاً في هذه النافذة'); }
   } catch (e) { }
 }
@@ -380,7 +407,7 @@ function sugShow(inp) {
   box.scrollIntoView({ block: 'nearest' });
 }
 document.addEventListener('focusin', e => { const t = e.target; if (t.dataset && t.dataset.sug) { t.setAttribute('autocomplete', 'off'); sugShow(t); } });
-document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.sug) sugShow(t); });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.sug && document.activeElement === t) sugShow(t); });
 document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.sug) setTimeout(sugClose, 300); });
 /* ---------- لوحة المفاتيح: النافذة السفلية تتبع المنطقة المرئية فلا تغطيها اللوحة ولا يحدث وميض ---------- */
 (() => {
@@ -442,10 +469,11 @@ function pkMode (id) {
 /* ---------- نماذج الإدخال والتأكيد ---------- */
 function ask(title, F, ok = 'حفظ', danger) {
   return new Promise(res => {
-    $('sh').innerHTML = `<div class="bar"></div><h3>${esc(title)}</h3>` + F.map(f => `<label>${esc(f.l)}` + (
-      f.t == 'area' ? `<textarea id="f_${f.k}">${esc(f.v)}</textarea>`
-        : f.t == 'sel' ? `<select id="f_${f.k}">${f.o.map(o => `<option ${o == f.v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-          : f.t == 'password' ? pinPadHtml('f_' + f.k, f.ph || 'أدخل الرمز', "document.getElementById('so').click()")
+    $('sh').innerHTML = `<div class="bar"></div><h3>${esc(title)}</h3>` + F.map(f => f.t == 'password'
+      ? `<label>${esc(f.l)}</label>${pinPadHtml('f_' + f.k, f.ph || 'أدخل الرمز', "document.getElementById('so').click()")}`
+      : `<label>${esc(f.l)}` + (
+        f.t == 'area' ? `<textarea id="f_${f.k}">${esc(f.v)}</textarea>`
+          : f.t == 'sel' ? `<select id="f_${f.k}">${f.o.map(o => `<option ${o == f.v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
             : `<input id="f_${f.k}" type="${f.t || 'text'}" value="${esc(f.v)}">`) + '</label>').join('')
       + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn ${danger ? 'd' : ''}" id="so">${esc(ok)}</button></div>`;
     sheetOpen(res);
@@ -487,7 +515,7 @@ function del(coll, id, label) {
   sure('حذف «' + label + '» ؟', 'حذف').then(y => {
     if (!y) return;
     const i = S[coll].findIndex(x => x.id == id); if (i < 0) return;
-    const o = S[coll].splice(i, 1)[0], t = { id: uid(), coll, obj: o, label, t: Date.now() };
+    const o = S[coll].splice(i, 1)[0], t = { id: uid(), coll, obj: o, label, t: Date.now(), by: S.me || '' };
     S.trash.push(t); logAct('حذف', logLbl(coll, label)); save(); render(); toast('تم الحذف', () => restore(t.id, 1));
   });
 }
@@ -682,7 +710,9 @@ const NV = [['home', 'chome', 'الرئيسية'], ['rp', 'crepair', 'الصيا
 function render() {
   let r;
   try { r = (VW[V.v] || VW.home)(); }
-  catch (e) { errUi((e && e.message) || e); r = { t: 'خطأ', h: '<div class="card"><b>تعذّر عرض هذه الشاشة</b><p class="m">بياناتك سليمة. ارجع للرئيسية وحاول مجدداً.</p></div>' }; }
+  catch (e) { errUi((e && e.message) || e); r = { t: 'خطأ', h: '<div class="card"><b>تعذّر عرض هذه الشاشة</b><p class="m">بياناتك سليمة. ارجع للرئيسية وحاول مجدداً.</p><button class="btn s" onclick="go(\'home\')">العودة للرئيسية</button></div>' }; }
+  const sn = shopName();
+  document.title = r.t == sn ? sn : r.t + ' — ' + sn;
   $('ti').textContent = r.t;
   $('bk').hidden = V.v == 'home';
   $('srb').hidden = ['home', 'rp', 'gd', 'req', 'st', 'usd', 'dbt', 'jl'].includes(V.v) || String(r.t || '').length > 9;
@@ -696,4 +726,13 @@ function render() {
   r.a && r.a();
   HK.render.forEach(f => { try { f(); } catch (e) { } });   // بعد كل رسم (مثل الزر العائم)
 }
-$('ov').onclick = e => { if (e.target.id == 'ov') finish(null); };
+$('ov').onclick = e => {
+  if (e.target.id != 'ov') return;
+  if (SHD && Date.now() - SHARM > 2500) {
+    SHARM = Date.now();
+    toast('اضغط مرة أخرى لإغلاق النافذة (ما كتبته محفوظ كمسودة)');
+    return;
+  }
+  if (SHD) { history.back(); return; }
+  finish(null);
+};

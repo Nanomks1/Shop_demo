@@ -12,13 +12,24 @@ let ST_DB = null;
 function stDb() {
   return ST_DB || (ST_DB = new Promise((res, rej) => {
     const r = indexedDB.open('AzizShopMain', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result); r.onerror = () => { ST_DB = null; rej(r.error); };
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
+    r.onsuccess = () => {
+      const db = r.result;
+      db.onclose = () => { ST_DB = null; };
+      db.onversionchange = () => { try { db.close(); } catch (e) { } ST_DB = null; };
+      res(db);
+    };
+    r.onerror = () => { ST_DB = null; rej(r.error); };
+    r.onblocked = () => { ST_DB = null; rej(new Error('blocked')); };
   }));
 }
 const stWrite = j => stDb().then(db => new Promise((res, rej) => {
-  const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(j, 'shop3');
-  t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error || new Error('abort'));
+  let t;
+  try { t = db.transaction('kv', 'readwrite'); }
+  catch (e) { ST_DB = null; try { db.close(); } catch (_) { } return rej(e); }
+  t.objectStore('kv').put(j, 'shop3');
+  t.oncomplete = () => res();
+  t.onerror = t.onabort = () => { ST_DB = null; rej(t.error || new Error('abort')); };
 }));
 function stPut(j) {
   if (!IDBW.on) { localStorage.setItem('shop3', j); return; }
@@ -36,7 +47,10 @@ function stFlush() {
   }));
   return IDBW.busy;
 }
-const reloadNow = () => stFlush().then(() => location.reload(), () => location.reload());
+const reloadNow = () => {
+  try { if (typeof tpFlush == 'function') tpFlush(); } catch (e) { }
+  return stFlush().then(() => location.reload(), () => location.reload());
+};
 addEventListener('pagehide', () => { stFlush(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState == 'hidden') stFlush(); });
 try { if (IDBW.on && navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { IDBW.quota = e.quota || 0; IDBW.usage = e.usage || 0; }).catch(() => { }); } catch (e) { }

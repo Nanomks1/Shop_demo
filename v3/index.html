@@ -4,20 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual">
 <meta name="theme-color" content="#121314">
-<script>
-/* خلفية الصفحة والخط ولون الثيم من أول لحظة (قبل تحميل بقية الملفات) فلا يظهر وميض أبيض ليلاً */
-(function(){try{var th=localStorage.getItem('shopTh');if(th===null){var s=JSON.parse(localStorage.getItem('shop3')||'{}');th=(s.cfg||{}).th}var p=String(th||'').split(':'),md=p[0],d=document.documentElement,
-dk=md=='d'||(md!='l'&&matchMedia('(prefers-color-scheme: dark)').matches);d.dataset.md=dk?'d':'l';d.dataset.th=dk?(p[3]=='amoled'?'amoled':'lcd'):(p[1]=='light'?'light':'warm');d.dataset.fn=['ibm','rubik','baloo','sys'].includes(p[2])?p[2]:'ibm';if(['v1','v2','v3','v4','c1','c2','c3','c4'].includes(p[4]))d.dataset.ac=p[4]}catch(e){}})();
-</script>
 <meta name="color-scheme" content="only light">
+<script>
+/* خلفية الصفحة والخط ولون الثيم وشريط الحالة من أول لحظة (قبل تحميل بقية الملفات) فلا يظهر وميض أبيض أو داكن */
+(function(){try{var th=localStorage.getItem('shopTh');if(th===null){var s=JSON.parse(localStorage.getItem('shop3')||'{}');th=(s.cfg||{}).th}var p=String(th||'').split(':'),md=p[0],d=document.documentElement,
+dk=md=='d'||(md!='l'&&matchMedia('(prefers-color-scheme: dark)').matches),lt=p[1]=='light'?'light':'warm',dt=p[3]=='amoled'?'amoled':'lcd';d.dataset.md=dk?'d':'l';d.dataset.th=dk?dt:lt;d.dataset.fn=['ibm','rubik','baloo','sys'].includes(p[2])?p[2]:'ibm';if(['v1','v2','v3','v4','c1','c2','c3','c4'].includes(p[4]))d.dataset.ac=p[4];
+var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=dk?(dt=='amoled'?'#0f1011':'#1b1d1f'):(lt=='light'?'#ffffff':'#faf7f0');
+var ms=document.querySelector('meta[name=color-scheme]');if(ms)ms.content=dk?'dark':'only light'}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap">
-<link rel="manifest" href="manifest.json?v=126">
-<link rel="icon" href="icon-192.png?v=126">
-<link rel="apple-touch-icon" href="icon-192.png?v=126">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="manifest" href="manifest.json?v=127">
+<link rel="icon" href="icon-192.png?v=127">
+<link rel="apple-touch-icon" href="icon-192.png?v=127">
 <title>المحل</title>
-<link rel="stylesheet" href="style.css?v=126">
+<link rel="stylesheet" href="style.css?v=127">
 </head>
 <body>
 <header>
@@ -32,46 +34,47 @@ dk=md=='d'||(md!='l'&&matchMedia('(prefers-color-scheme: dark)').matches);d.data
 <nav id="nv"></nav>
 <div id="ts" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true" aria-label="نافذة" tabindex="-1"></div></div>
-<script src="boot.js?v=126"></script>
-<script type="text/x-defer" src="store.js?v=126"></script>
-<script type="text/x-defer" src="core.js?v=126"></script>
-<script type="text/x-defer" src="icons.js?v=126"></script>
-<script type="text/x-defer" src="topup.js?v=126"></script>
-<script type="text/x-defer" src="invbase.js?v=126"></script>
-<script type="text/x-defer" src="invphones.js?v=126"></script>
-<script type="text/x-defer" src="invglass.js?v=126"></script>
-<script type="text/x-defer" src="invpochette.js?v=126"></script>
-<script type="text/x-defer" src="invacc.js?v=126"></script>
-<script type="text/x-defer" src="invreport.js?v=126"></script>
-<script type="text/x-defer" src="invround.js?v=126"></script>
-<script type="text/x-defer" src="barcode.js?v=126"></script>
-<script type="text/x-defer" src="invcolor.js?v=126"></script>
-<script type="text/x-defer" src="invset.js?v=126"></script>
-<script type="text/x-defer" src="repair.js?v=126"></script>
-<script type="text/x-defer" src="repairform.js?v=126"></script>
-<script type="text/x-defer" src="repairguide.js?v=126"></script>
-<script type="text/x-defer" src="report.js?v=126"></script>
-<script type="text/x-defer" src="sync.js?v=126"></script>
-<script type="text/x-defer" src="used.js?v=126"></script>
-<script type="text/x-defer" src="extra.js?v=126"></script>
-<script type="text/x-defer" src="home.js?v=126"></script>
-<script type="text/x-defer" src="users.js?v=126"></script>
-<script type="text/x-defer" src="backup.js?v=126"></script>
-<script type="text/x-defer" src="adminset.js?v=126"></script>
-<script type="text/x-defer" src="ctl.js?v=126"></script>
-<script type="text/x-defer" src="app.js?v=126"></script>
+<script src="boot.js?v=127"></script>
+<script type="text/x-defer" src="store.js?v=127"></script>
+<script type="text/x-defer" src="core.js?v=127"></script>
+<script type="text/x-defer" src="icons.js?v=127"></script>
+<script type="text/x-defer" src="topup.js?v=127"></script>
+<script type="text/x-defer" src="invbase.js?v=127"></script>
+<script type="text/x-defer" src="invphones.js?v=127"></script>
+<script type="text/x-defer" src="invglass.js?v=127"></script>
+<script type="text/x-defer" src="invpochette.js?v=127"></script>
+<script type="text/x-defer" src="invacc.js?v=127"></script>
+<script type="text/x-defer" src="invreport.js?v=127"></script>
+<script type="text/x-defer" src="invround.js?v=127"></script>
+<script type="text/x-defer" src="barcode.js?v=127"></script>
+<script type="text/x-defer" src="invcolor.js?v=127"></script>
+<script type="text/x-defer" src="invset.js?v=127"></script>
+<script type="text/x-defer" src="repair.js?v=127"></script>
+<script type="text/x-defer" src="repairform.js?v=127"></script>
+<script type="text/x-defer" src="repairguide.js?v=127"></script>
+<script type="text/x-defer" src="report.js?v=127"></script>
+<script type="text/x-defer" src="sync.js?v=127"></script>
+<script type="text/x-defer" src="used.js?v=127"></script>
+<script type="text/x-defer" src="extra.js?v=127"></script>
+<script type="text/x-defer" src="home.js?v=127"></script>
+<script type="text/x-defer" src="users.js?v=127"></script>
+<script type="text/x-defer" src="backup.js?v=127"></script>
+<script type="text/x-defer" src="adminset.js?v=127"></script>
+<script type="text/x-defer" src="ctl.js?v=127"></script>
+<script type="text/x-defer" src="app.js?v=127"></script>
 <script>
 if("serviceWorker" in navigator){
   const had=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js?v=126").then(r=>{
+  navigator.serviceWorker.register("sw.js?v=127").then(r=>{
     r.update().catch(()=>{});
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{});});
   }).catch(()=>{});
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
     if(!had||document.getElementById("upd"))return;
     const b=document.createElement("div");b.id="upd";b.className="upd";
-    b.innerHTML='<span>تحديث جديد جاهز — أنهِ ما تكتبه ثم اضغط</span><button type="button">تحديث الآن</button>';
-    b.querySelector("button").onclick=()=>{ if(typeof reloadNow=="function")reloadNow(); else location.reload(); };
+    b.innerHTML='<span>تحديث جديد جاهز — أنهِ ما تكتبه ثم اضغط</span><button type="button" class="upd-go">تحديث الآن</button><button type="button" class="upd-x" aria-label="إخفاء">✕</button>';
+    b.querySelector(".upd-go").onclick=()=>{ if(typeof reloadNow=="function")reloadNow(); else location.reload(); };
+    b.querySelector(".upd-x").onclick=()=>b.remove();
     document.body.appendChild(b);
   });
 }

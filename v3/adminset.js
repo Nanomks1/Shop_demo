@@ -36,12 +36,12 @@ function asShopEd() {
   });
 }
 function asNcTog() {
-  if (!isAdmin()) return toast('للمدير فقط');
+  if (!isAdmin() && S.users.length) return toast('للمدير فقط');
   upd(() => { S.cfg.nc = S.cfg.nc === 0 ? 1 : 0; });
 }
 addEventListener('contextmenu', e => {
   if (S.cfg.nc === 0 || !e.target.closest) return;
-  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.target.closest('input,textarea,select,a[href],[contenteditable]')) return;
   if (e.target.closest('button,.card,.tag,summary,[onclick]')) e.preventDefault();
 });
 function asOffTog(i) {
@@ -66,7 +66,7 @@ VW.st_shop = () => {
       + `<div class="card"><div class="rp-chip-box">${AS_DAYS.map((n, i) => `<button type="button" class="tag ${od.includes(i) ? 'on' : ''}" onclick="asOffTog(${i})">${n}</button>`).join('')}</div>`
       + `<div class="m">${od.length ? 'أيام العطلة المختارة: <b>' + od.map(i => AS_DAYS[i]).join('، ') + '</b>' : 'لا توجد أيام عطلة محددة (التذكيرات تعمل كل الأيام)'}</div></div>`
       + '<h3>الضغط المطوّل</h3>'
-      + swRow('منع قائمة النسخ واللصق على الأزرار والبطاقات', 'asNcTog()', S.cfg.nc !== 0, 'حقول الإدخال تبقى تسمح بالنسخ واللصق دائماً')
+      + swRow('منع قائمة النسخ واللصق على الأزرار والبطاقات', 'asNcTog()', S.cfg.nc !== 0, 'حقول الإدخال وأرقام الهواتف تبقى تسمح بالنسخ واللصق دائماً')
   };
 };
 /* ---------- 2. الجرد والجولة اليومية ---------- */
@@ -138,21 +138,21 @@ VW.st_req = () => ({
     + swRow('تلميح «متوفرة أصلاً» أثناء كتابة الطلب', "asTogCfg('rqa')", S.cfg.rqa !== 0)
     + swRow('دمج الطلبات المتكررة بلا هاتف في بطاقة واحدة (×عدد)', "asTogCfg('rqm')", S.cfg.rqm !== 0, 'الطلب الذي له هاتف أو اسم يبقى مستقلاً ليُبلَّغ صاحبه')
 });
-function asDbtPd() { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.cfg.dbp = dbtPd() ? 0 : 1; }); }
+function asDbtPd() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbp = dbtPd() ? 0 : 1; }); }
 /* ---------- 3. قاموس البحث والمترادفات ---------- */
 let AS_DQ = '';
 function asDictList() {
   const q = nzRaw(AS_DQ || '').trim(), ed = isAdmin() || !S.users.length;
-  const custom = (S.cfg && S.cfg.al) || {}, cKeys = Object.keys(custom);
+  const custom = (S.cfg && S.cfg.al) || {}, cKeys = Object.keys(custom), custN = new Set(cKeys.map(k => nzRaw(k).trim()));
   const match = (k, v) => !q || nzRaw(k).includes(q) || nzRaw(v).includes(q);
   const cRows = cKeys.filter(k => match(k, custom[k])).map(k => {
-    const v = custom[k], isOff = v === '', inBase = k in AL_BASE;
+    const v = custom[k], isOff = v === '', inBase = (nzRaw(k).trim() in AL_N);
     const badge = isOff ? '<span class="rp-badge bad">معطّل</span>' : inBase ? '<span class="rp-badge warn">معدّل</span>' : '<span class="rp-badge ok">مضاف</span>';
     return `<div class="dict-row"><div class="f1"><b><bdi>${esc(k)}</bdi></b> <span class="m">←</span> <bdi class="ltr">${isOff ? '—' : esc(v)}</bdi> ${badge}</div>`
       + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k).replace(/'/g, '%27')}')">تعديل</button><button class="btn s sm del" onclick="asDictDel('${encodeURIComponent(k).replace(/'/g, '%27')}')">${inBase ? 'استرجاع' : 'حذف'}</button>` : '')
       + `</div>`;
   }).join('');
-  const baseKeys = Object.keys(AL_BASE).filter(k => !(k in custom) && match(k, AL_BASE[k]));
+  const baseKeys = Object.keys(AL_BASE).filter(k => !custN.has(nzRaw(k).trim()) && match(k, AL_BASE[k]));
   const bRows = baseKeys.map(k => `<div class="dict-row"><div class="f1"><b><bdi>${esc(k)}</bdi></b> <span class="m">←</span> <bdi class="ltr">${esc(AL_BASE[k])}</bdi></div>`
     + (ed ? `<button class="btn s sm" onclick="asDictEd('${encodeURIComponent(k).replace(/'/g, '%27')}')">تعديل</button>` : '') + `</div>`).join('');
   return (cKeys.length ? `<h3>مترادفاتك المضافة والمعدّلة (${cKeys.length})</h3><div class="card rlist">${cRows || '<p class="m">لا توجد نتائج في إضافاتك</p>'}</div>` : '')
@@ -164,14 +164,14 @@ function asDictF(q) {
 }
 function asDictTest(q) {
   const b = $('as_dt'); if (!b) return;
-  const t = String(q || '').trim();
-  b.innerHTML = t ? `يفهمها البحث كـ: <b class="ltr">${esc(nz(t))}</b>` : 'اكتب أي كلمة بالدارجة أو العربية لترى كيف يوحّدها البحث فوراً.';
+  const t = String(q || '').trim(), w = t ? nzWords(t) : [];
+  b.innerHTML = t ? `يفهمها البحث كـ: <b class="ltr">${esc(w.length > 1 ? w.join(' · ') : nz(t))}</b>` : 'اكتب أي كلمة بالدارجة أو العربية لترى كيف يوحّدها البحث فوراً.';
 }
 function asDictEd(encK) {
   if (!isAdmin() && S.users.length) return toast('للمدير فقط');
-  const oldK = encK ? decodeURIComponent(encK) : '', inBase = oldK && (oldK in AL_BASE);
+  const oldK = encK ? decodeURIComponent(encK) : '', oldN = nzRaw(oldK).trim(), inBase = !!(oldK && (oldN in AL_N));
   const custom = (S.cfg && S.cfg.al) || {};
-  const curV = oldK ? (oldK in custom ? custom[oldK] : AL_BASE[oldK] || '') : '';
+  const curV = oldK ? (oldK in custom ? custom[oldK] : (oldN in custom ? custom[oldN] : AL_N[oldN] || AL_BASE[oldK] || '')) : '';
   const F = [
     { k: 'k', l: 'الكلمة التي قد يكتبها الموظف (دارجة / عربي / فرنسي)', v: oldK },
     { k: 'v', l: 'الكلمة المقابلة الموحّدة (مثال: glass أو headset أو samsung)' + (inBase ? ' — اتركها فارغة لتعطيل المترادف' : ''), v: curV }
@@ -180,11 +180,11 @@ function asDictEd(encK) {
     if (!v) return;
     const nk = nzRaw(v.k).trim(), nv = nzRaw(v.v).trim();
     if (nk.length < 2) return toast('اكتب كلمة من حرفين على الأقل');
-    if (!nv && !(nk in AL_BASE)) return toast('اكتب الكلمة المقابلة');
+    if (!nv && !(nk in AL_N)) return toast('اكتب الكلمة المقابلة');
     upd(() => {
       S.cfg.al = { ...(S.cfg.al || {}) };
-      if (oldK && oldK != nk && !(oldK in AL_BASE)) delete S.cfg.al[oldK];
-      if ((nk in AL_BASE) && nv === AL_BASE[nk]) delete S.cfg.al[nk];
+      if (oldK && oldK != nk) delete S.cfg.al[oldK];
+      if ((nk in AL_N) && nv === AL_N[nk]) delete S.cfg.al[nk];
       else S.cfg.al[nk] = nv;
       if (!Object.keys(S.cfg.al).length) delete S.cfg.al;
     });
@@ -217,7 +217,7 @@ VW.st_dict = () => {
       + (ed && hasC ? '<button class="btn s" style="margin-top:10px" onclick="asDictReset()">إرجاع القاموس الافتراضي</button>' : '')
   };
 };
-/* ---------- 4. قوالب رسائل الواتساب الـ 3 ---------- */
+/* ---------- 4. قوالب رسائل الواتساب ---------- */
 function asWaIns(tag) {
   const el = $('wa_txt'); if (!el) return;
   const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
@@ -283,6 +283,7 @@ function asDiagText() {
   ].join('\n');
 }
 function asDiagCopy() {
+  if (!navigator.clipboard || !navigator.clipboard.writeText) return toast('النسخ التلقائي غير مدعوم في هذا المتصفح');
   navigator.clipboard.writeText(asDiagText()).then(() => toast('تم نسخ تقرير التشخيص (خالي من بيانات الزبائن)')).catch(() => toast('تعذّر النسخ'));
 }
 function asDiagClear() {

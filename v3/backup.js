@@ -89,18 +89,27 @@ function BKP() {
   if (!isAdmin()) return toast('النسخ الاحتياطي للمدير فقط');
   ask('تأكيد رمز المدير لتشفير بيانات الزبائن', [{ k: 'p', l: 'رمز المدير (للتأكيد)', t: 'password' }, { k: 'w', l: 'كلمة سر للنسخة (اختياري، 6 أحرف فأكثر): أقوى من الرمز وتُطلب عند الاستعادة. فارغ = يُستعمل رمز المدير', v: '' }], 'حفظ النسخة').then(async v => {
     if (!v || !v.p) return;
-    if (!hv(v.p, S.pin)) return toast('رمز المدير خاطئ');
+    if (typeof askGate == 'function' && !askGate()) return;
+    if (!hv(v.p, S.pin)) return typeof askFail == 'function' ? askFail() : toast('رمز المدير خاطئ');
+    if (typeof trClr == 'function') trClr('askpin');
     const w = (v.w || '').trim(); if (w && w.length < 6) return toast('كلمة سر النسخة 6 أحرف على الأقل');
     try {
-      const js = await makeSafeBackupJson(w || v.p, !!w), a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([js], { type: 'application/json' }));
+      const js = await makeSafeBackupJson(w || v.p, !!w), a = document.createElement('a'), u = URL.createObjectURL(new Blob([js], { type: 'application/json' }));
+      a.href = u;
       a.download = 'aziz-shop-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-      a.click(); S.cfg.lb = Date.now(); save(); render();
+      a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+      S.cfg.lb = Date.now();
+      if (typeof logAct == 'function') logAct('حفظ نسخة احتياطية', w ? 'بكلمة سر خاصة' : '');
+      save(); render();
     } catch (e) { toast('تعذر إنشاء النسخة'); }
   });
 }
-/* تطبيق نسخة: نُبقي سجل النشاط وقائمة الأجهزة الحاليين ونسجّل الاستعادة */
-function bkApplyS(d) { const lg = (S.log || []).slice(), dv = (S.dev || []).slice(); S = { ...load(), ...d }; S.log = lg; S.dev = dv; logAct('استعادة نسخة احتياطية', ''); save(); }
+/* تطبيق نسخة: نُبقي سجل النشاط وقائمة الأجهزة الحاليين ونسجّل الاستعادة مع دمج عميق للافتراضيات */
+function bkApplyS(d) {
+  const lg = (S.log || []).slice(), dv = (S.dev || []).slice(), base = load();
+  S = { ...base, ...d, tags: { ...base.tags, ...(d.tags || {}) }, perm: { ...base.perm, ...(d.perm || {}) }, cfg: { ...base.cfg, ...(d.cfg || {}) } };
+  S.log = lg; S.dev = dv; logAct('استعادة نسخة احتياطية', ''); save();
+}
 const BK_SYW = ' ⚠ المزامنة مفعّلة: ستنتشر هذه الاستعادة إلى كل أجهزة المحل، وما أُضيف بعد تاريخ النسخة قد يُحذف منها.';
 function RST(f) {
   if (!f) return;
@@ -109,11 +118,12 @@ function RST(f) {
   r.onload = async () => {
     let d;
     try { d = JSON.parse(r.result); if (!d.users) throw 0; } catch (e) { return toast('الملف ليس نسخة احتياطية صالحة — اختر ملف .json محفوظاً من التطبيق'); }
-    let w = '';
+    const fa = d._at || f.lastModified || 0, dn = d._n != null ? d._n : bkSize(d);
+    let w = ' (تاريخ الملف: ' + (fa ? fd(fa) : 'غير معروف') + ' · ' + dn + ' سجلاً).';
     try {
-      const lt = await AUTOBK.get('latest'), fa = d._at || f.lastModified || 0, la = (lt && lt.at) || 0, nc = bkSize(S);
-      if (fa && la && fa < la - 36e5) w += ' ⚠ هذه النسخة أقدم من بيانات الجهاز (نسخة ' + fd(fa) + ' · آخر تعديل هنا ' + fd(la) + ') وسيضيع كل ما أُضيف بعدها.';
-      if (d._n != null && d._n < nc) w += ' ⚠ النسخة فيها ' + d._n + ' سجلاً والجهاز فيه ' + nc + '.';
+      const lt = await AUTOBK.get('latest'), la = (lt && lt.at) || 0, nc = bkSize(S);
+      if (fa && la && fa < la - 36e5) w += ' ⚠ هذه النسخة أقدم من بيانات الجهاز (آخر تعديل هنا ' + fd(la) + ') وسيضيع كل ما أُضيف بعدها.';
+      if (d._n != null && d._n < nc) w += ' ⚠ الجهاز فيه ' + nc + ' سجلاً (أكثر من النسخة).';
     } catch (e) { }
     if (typeof syCfg == 'function' && syCfg().on) w += BK_SYW;
     if (!(await sure('استبدال كل البيانات الحالية بالنسخة؟' + w + ' تُحفظ بياناتك الحالية أولاً كنسخة «قبل استعادة».', 'استعادة'))) return;
@@ -154,7 +164,7 @@ VW.st_bk = () => {
       + (window.showSaveFilePicker ? `<button class="btn s" onclick="linkAutoFile()">${AB_FH ? I('check') + ' مرتبط بملف تلقائي (اضغط لتغييره)' : 'ربط ملف حفظ تلقائي مباشر بالهاتف'}</button>` : '')
       + '<button class="btn s" onclick="go(\'st_snap\')">النسخ التلقائية الداخلية (آخر 7 أيام)</button>'
       + '<button class="btn s" onclick="$(\'rst_f\').click()">استعادة من ملف خارجي</button><input id="rst_f" type="file" accept=".json,application/json" hidden onchange="RST(this.files[0]);this.value=\'\'">'
-      + `<h3>المساحة المستعملة</h3><div class="card"><div class="row2"><b>${p}%</b><span class="m">${(n / 1e6).toFixed(1)} مليون حرف من نحو 5</span></div><div class="meter"><div style="width:${Math.min(100, p)}%;background:${p > 70 ? '#dc2626' : 'var(--p)'}"></div></div>${p > 70 ? '<p class="m">اقتربت المساحة من الامتلاء. خذ نسخة احتياطية الآن.</p>' : ''}</div>`
+      + `<h3>المساحة المستعملة</h3><div class="card"><div class="row2"><b>${p}%</b><span class="m">${(n / 1e6).toFixed(IDBW.on ? 2 : 1)} ${IDBW.on ? 'مليون حرف' : 'مليون حرف من نحو 5'}</span></div><div class="meter"><div style="width:${Math.min(100, p)}%;background:${p > 70 ? '#dc2626' : 'var(--p)'}"></div></div>${p > 70 ? '<p class="m">اقتربت المساحة من الامتلاء. خذ نسخة احتياطية الآن.</p>' : ''}</div>`
       + '<div id="st_ab" class="m" style="margin:8px 0"></div>'
       + row('حالة النظام والتشخيص وسجل الأخطاء', "go('st_diag')", er.length ? er.length + ' خطأ' : 'سليم')
     , a: abStatus

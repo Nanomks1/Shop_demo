@@ -7,7 +7,17 @@ VW.st_users = () => {
   const a = isAdmin();
   return {
     t: 'المستخدمون',
-    h: S.users.map((u, i) => `<div class="card row2"><div class="f1"><b>${esc(u.name)}</b><div class="m">${u.admin ? 'مدير' : 'موظف' + (u.pin ? '' : ' · بلا رمز')}${u.nr ? ' · بلا تنبيهات' : ''}${u.lkmax ? ' · قفل ≤ ' + lkTxt(u.lkmax) : ''}</div></div>${a ? `<button class="btn s sm" onclick="uEd(${i})">تعديل</button><button class="btn s sm" onclick="go('st_uacc',{i:${i}})">صلاحيات</button>` : ''}</div>`).join('')
+    h: S.users.map((u, i) => {
+      const sub = [
+        u.admin ? 'مدير' : 'موظف' + (u.pin ? '' : ' · بلا رمز'),
+        u.nr ? 'بلا تنبيهات' : '',
+        u.lkmax ? 'قفل ≤ ' + lkTxt(u.lkmax) : '',
+        u.lite ? 'وضع مبسّط' : '',
+        (u.hs && u.hs.length) ? 'أقسام مخفية (' + u.hs.length + ')' : '',
+        (!u.admin && u.pm && Object.keys(u.pm).length) ? 'صلاحيات مخصّصة' : ''
+      ].filter(Boolean).join(' · ');
+      return `<div class="card row2"><div class="f1"><b>${esc(u.name)}</b><div class="m">${esc(sub)}</div></div>${a ? `<button class="btn s sm" onclick="uEd(${i})">تعديل</button><button class="btn s sm" onclick="go('st_uacc',{i:${i}})">صلاحيات</button>` : ''}</div>`;
+    }).join('')
       + (a ? '<button class="btn" onclick="uAdd()">+ مستخدم</button><button class="btn s" onclick="pinCh()">تغيير رمز المدير</button><h3>الصلاحيات</h3>'
         + Object.keys(PL).map(k => `<div class="card row2"><b>${PL[k]}</b><button class="btn s sm" onclick="pTog('${k}')">${S.perm[k] == 'e' ? 'الجميع' : 'المدير فقط'}</button></div>`).join('')
         : '<p class="m">التعديل للمدير فقط.</p>')
@@ -16,12 +26,22 @@ VW.st_users = () => {
 const adm = () => S.users.filter(u => u.admin).length;
 const noRem = () => !!(S.users.find(u => u.name == S.me) || {}).nr;
 const uAdd = needAdm(function () {
-  ask('مستخدم جديد', [{ k: 'n', l: 'الاسم' }, { k: 'r', l: 'الدور', t: 'sel', o: ['موظف', 'مدير'], v: 'موظف' }, { k: 'p', l: 'رمز الموظف بالأرقام (إجباري للموظف، 4 على الأقل)', t: 'password' }]).then(v => {
+  const p = ask('مستخدم جديد', [{ k: 'n', l: 'الاسم' }, { k: 'r', l: 'الدور', t: 'sel', o: ['موظف', 'مدير'], v: 'موظف' }, { k: 'p', l: 'رمز الموظف بالأرقام (إجباري للموظف، 4 على الأقل)', t: 'password' }]);
+  const rSel = $('f_r'), pWrap = $('f_p_wrap'), pLbl = pWrap && pWrap.previousElementSibling;
+  if (rSel && pWrap) {
+    const syncR = () => {
+      const isA = rSel.value == 'مدير';
+      pWrap.hidden = isA;
+      if (pLbl && pLbl.tagName == 'LABEL') pLbl.textContent = isA ? 'ملاحظة: كل المدراء يشتركون في رمز المدير العام' : 'رمز الموظف بالأرقام (إجباري للموظف، 4 على الأقل)';
+    };
+    rSel.onchange = syncR; syncR();
+  }
+  p.then(v => {
     if (!v || !v.n.trim()) return;
     const nm = v.n.trim();
     if (S.users.some(u => nz(u.name) == nz(nm))) return toast('يوجد مستخدم بهذا الاسم مسبقاً');
     const isA = v.r == 'مدير';
-    if (!isA && !(v.p && v.p.length >= 4)) return toast('رمز الموظف إجباري (4 أرقام على الأقل)');
+    if (!isA && !(v.p && v.p.trim() && v.p.length >= 4)) return toast('رمز الموظف إجباري (4 أرقام على الأقل)');
     upd(() => { const u = { name: nm, admin: isA }; if (!isA) u.pin = hs(v.p); S.users.push(u); logAct('إضافة مستخدم', nm + (isA ? ' (مدير)' : '')); });
   });
 });
@@ -41,12 +61,13 @@ const uEd = needAdm(function (i) {
     if (v.x != 'نعم' && !newNm) return toast('الاسم مطلوب');
     if (v.x != 'نعم' && S.users.some((x, j) => j != i && nz(x.name) == nz(newNm))) return toast('يوجد مستخدم آخر بهذا الاسم');
     if ((v.x == 'نعم' || v.r == 'موظف') && u.admin && adm() < 2) return toast('يجب أن يبقى مدير واحد على الأقل');
-    if (v.x != 'نعم' && v.r == 'موظف' && v.p && v.p.length < 4) return toast('الرمز 4 أرقام على الأقل');
+    if (v.x != 'نعم' && v.r == 'موظف' && v.p && (!v.p.trim() || v.p.length < 4)) return toast('الرمز 4 أرقام على الأقل');
     if (v.x != 'نعم' && v.r == 'موظف' && !u.pin && !v.p) return toast('رمز الموظف إجباري: اكتب رمزاً جديداً للموظف');
     upd(() => {
       const wasMe = u.name == S.me;
       logAct(v.x == 'نعم' ? 'حذف مستخدم' : 'تعديل مستخدم', u.name + (v.x != 'نعم' && v.p ? ' (رمز جديد)' : ''));
       if (v.x == 'نعم') {
+        if (S.cfg.hm && S.cfg.hm[u.name]) { S.cfg.hm = { ...S.cfg.hm }; delete S.cfg.hm[u.name]; }
         S.users.splice(i, 1);
         if (wasMe) { S.me = (S.users.find(x => x.admin) || S.users[0] || {}).name || ''; admSet(false); if (S.pin) setTimeout(lgShow, 350); }
       } else {
@@ -54,7 +75,7 @@ const uEd = needAdm(function (i) {
         u.name = newNm;
         if (wasMe) S.me = newNm;
         u.admin = v.r == 'مدير';
-        if (u.admin) delete u.pin;
+        if (u.admin) { delete u.pin; delete u.pm; }
         else {
           if (v.p) u.pin = hs(v.p);
           if (wasMe) admSet(false);
@@ -65,33 +86,39 @@ const uEd = needAdm(function (i) {
     });
   });
 });
-const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد (' + ADMIN_PMIN + ' أرقام على الأقل)', t: 'password' }]).then(v => { if (v && v.p && v.p.length < ADMIN_PMIN) return toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
+const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد (' + ADMIN_PMIN + ' أرقام على الأقل)', t: 'password' }]).then(v => { if (v && v.p && (!v.p.trim() || v.p.length < ADMIN_PMIN)) return toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
 function pTog(k) { if (isAdmin()) upd(() => { logAct('صلاحية عامة', PL[k] + ' ← ' + (S.perm[k] == 'e' ? 'المدير فقط' : 'الجميع')); S.perm[k] = S.perm[k] == 'e' ? 'a' : 'e'; }); }
 function who() {
+  const curMe = S.users.find(u => u.name == S.me);
+  if (S.users.length <= 1 && (!curMe || !curMe.admin || admOk())) return toast('لا يوجد مستخدمون آخرون للتبديل');
   ask('من أنت؟', [{ k: 'u', l: 'المستخدم', t: 'sel', o: S.users.map(u => u.name), v: S.me }], 'اختيار').then(v => {
     if (!v) return;
     const u = S.users.find(x => x.name == v.u); if (!u) return;
     if (!u.admin) {
       const go2 = () => { admSet(false); upd(() => { S.me = u.name; }); };
       if (u.name == S.me) return;
-      if (u.pin) return ask('رمز الموظف: ' + u.name, [{ k: 'p', l: 'الرمز السري', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, u.pin) || hv(p.p, S.pin)) { TRIES.askpin = null; go2(); } else askFail(); } });
+      if (u.pin) return ask('رمز الموظف: ' + u.name, [{ k: 'p', l: 'الرمز السري', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, u.pin) || hv(p.p, S.pin)) { trClr('askpin'); go2(); } else askFail(); } });
       return go2();
     }
     if (u.name == S.me && admOk()) return;
-    ask('رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, S.pin)) { TRIES.askpin = null; admSet(true); upd(() => { S.me = u.name; }); } else askFail(); } });
+    ask('رمز المدير', [{ k: 'p', l: 'الرمز', t: 'password' }], 'دخول').then(p => { if (p && askGate()) { if (hv(p.p, S.pin)) { trClr('askpin'); admSet(true); upd(() => { S.me = u.name; }); } else askFail(); } });
   });
 }
-function setup() {
-  ask('مرحباً في ' + shopName() + '! إعداد المدير', [{ k: 'n', l: 'اسمك' }, { k: 'p', l: 'رمز المدير (لحماية الصلاحيات)', t: 'password' }], 'ابدأ').then(v => {
-    if (!v || !v.n.trim() || !v.p) return setup();
-    if (v.p.length < ADMIN_PMIN) { toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); return setup(); }
-    S.users = [{ name: v.n.trim(), admin: true }]; S.me = v.n.trim(); S.pin = hs(v.p); admSet(true); save(); render();
+function setup(preName = '') {
+  ask('مرحباً في ' + shopName() + '! إعداد المدير', [
+    { k: 'n', l: 'اسمك', v: preName },
+    { k: 'p', l: 'رمز المدير (' + ADMIN_PMIN + ' أرقام على الأقل لحماية الصلاحيات)', t: 'password' }
+  ], 'ابدأ').then(v => {
+    const nm = v ? v.n.trim() : preName;
+    if (!v || !nm || !v.p || !v.p.trim()) { setTimeout(() => setup(nm), 60); return; }
+    if (v.p.length < ADMIN_PMIN) { toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); setTimeout(() => setup(nm), 60); return; }
+    S.users = [{ name: nm, admin: true }]; S.me = nm; S.pin = hs(v.p); admSet(true); save(); render();
   });
 }
 /* ---------- القفل: تسجيل الدخول (#lg) والقفل السريع (#lk) ---------- */
 /* ---------- القفل التلقائي: مدة شخصية (الافتراضي 90 ث) + سقف إجباري يحدده المدير لكل مستخدم ---------- */
 let LAST = Date.now(), usLgEmp = '';
-['touchstart', 'click', 'keydown'].forEach(e => addEventListener(e, () => { LAST = Date.now(); }, true));
+['touchstart', 'click', 'keydown', 'input'].forEach(e => addEventListener(e, () => { LAST = Date.now(); }, true));
 const lkStore = () => { try { localStorage.setItem('shopLast', String(LAST)); } catch (e) { } };
 setInterval(lkStore, 5000);
 const LKO = [[30, '30 ثانية'], [90, '90 ثانية'], [180, '3 دقائق'], [300, '5 دقائق'], [600, '10 دقائق'], [1800, '30 دقيقة'], [3600, 'ساعة']];
@@ -112,6 +139,7 @@ function lkEd() {
 }
 const TRIES = (() => { try { const o = JSON.parse(localStorage.getItem('shopTries') || '{}'); Object.keys(o).forEach(k => { if (!o[k]) delete o[k]; }); return o; } catch (e) { return {}; } })();
 const trSave = () => { try { localStorage.setItem('shopTries', JSON.stringify(TRIES)); } catch (e) { } };   // العدّاد يبقى بعد إغلاق التطبيق
+const trClr = k => { if (TRIES[k]) { TRIES[k] = null; trSave(); } };
 function tryBlocked(k, m, pad) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); if (Date.now() < t.until) { if (m) m.textContent = 'انتظر ' + Math.ceil((t.until - Date.now()) / 1000) + ' ثانية ثم أعد المحاولة'; pkTap(pad, 'C'); return true; } trSave(); return false; }
 function tryFail(k, m, pad, txt) { const t = TRIES[k] || (TRIES[k] = { n: 0, until: 0 }); t.n++; pkTap(pad, 'C'); if (t.n >= lkTries()) { t.n = 0; t.until = Date.now() + lkWait() * 1000; if (m) m.textContent = 'محاولات كثيرة! انتظر ' + lkWait() + ' ثانية'; } else if (m) m.textContent = txt; trSave(); }
 function askGate() { const t = TRIES.askpin || (TRIES.askpin = { n: 0, until: 0 }); if (Date.now() < t.until) { toast('انتظر ' + Math.ceil((t.until - Date.now()) / 1000) + ' ثانية ثم أعد المحاولة'); return false; } return true; }
@@ -143,14 +171,14 @@ function lgUTry() {
   if (tryBlocked(tk, m, 'lgup')) return;
   if (u.admin) {
     if (p && hv(p.value, S.pin)) {
-      TRIES.lg = null; usLgEmp = ''; admSet(true); LAST = Date.now();
+      trClr('lg'); usLgEmp = ''; admSet(true); LAST = Date.now();
       try { localStorage.removeItem('shopLock'); } catch (e) { }
       lkStore();
       upd(() => { S.me = u.name; });
       const el = $('lg'); if (el) el.remove();
       if (typeof ovSyncInert == 'function') ovSyncInert();
     } else tryFail(tk, m, 'lgup', 'رمز خاطئ');
-  } else if (p && p.value && (hv(p.value, u.pin) || hv(p.value, S.pin))) { TRIES[tk] = null; usLgEmp = ''; lgEmpDone(u.name); }
+  } else if (p && p.value && (hv(p.value, u.pin) || hv(p.value, S.pin))) { trClr(tk); usLgEmp = ''; lgEmpDone(u.name); }
   else tryFail(tk, m, 'lgup', 'الرمز خاطئ، حاول مرة أخرى');
 }
 function lgBoxHtml() {
@@ -164,7 +192,7 @@ function lgShow() {
   if ($('lg')) return;
   closeOverlaysForLock();
   admSet(false);
-  usLgEmp = '';
+  usLgEmp = S.users.length === 1 ? S.users[0].name : '';
   document.body.insertAdjacentHTML('beforeend', `<div id="lg" class="lockscr" role="dialog" aria-modal="true" aria-label="تسجيل الدخول" tabindex="-1"><div class="lockbox">${lgBoxHtml()}</div></div>`);
   if (typeof ovSyncInert == 'function') ovSyncInert();
   const el = $('lg'); if (el) el.focus({ preventScroll: true });
@@ -194,14 +222,14 @@ function lgEmpTry() {
   const u = S.users.find(x => !x.admin && x.name == usLgEmp); if (!u) return lgBack();
   const p = $('lgep'), m = $('lgem'), tk = 'lge_' + u.name;
   if (tryBlocked(tk, m, 'lgep')) return;
-  if (p && p.value && (hv(p.value, u.pin) || hv(p.value, S.pin))) { TRIES[tk] = null; usLgEmp = ''; lgEmpDone(u.name); }
+  if (p && p.value && (hv(p.value, u.pin) || hv(p.value, S.pin))) { trClr(tk); usLgEmp = ''; lgEmpDone(u.name); }
   else tryFail(tk, m, 'lgep', 'الرمز خاطئ، حاول مرة أخرى');
 }
 function lgAdm() {
   const p = $('lgp'), m = $('lgm');
   if (tryBlocked('lg', m, 'lgp')) return;
   if (p && hv(p.value, S.pin)) {
-    TRIES.lg = null; admSet(true); LAST = Date.now();
+    trClr('lg'); admSet(true); LAST = Date.now();
     try { localStorage.removeItem('shopLock'); } catch (e) { }
     lkStore();
     const n = $('lga').value; upd(() => { S.me = n; });
@@ -217,7 +245,7 @@ function lkBoxHtml() {
     + `<p id="lkm" class="m c">${sel ? esc('أدخل رمز ' + sel.name) : ''}</p>${pinPadHtml('lki', sel ? 'رمز ' + sel.name : 'رمز الفتح', 'lkTry()')}<button class="btn" onclick="lkTry()">فتح التطبيق</button>`;
 }
 function lkEnter(name) {   // دخول المستخدم المختار بعد نجاح الرمز
-  TRIES.lk = null; try { localStorage.removeItem('shopLock'); } catch (e) { }
+  trClr('lk'); try { localStorage.removeItem('shopLock'); } catch (e) { }
   const u = S.users.find(x => x.name == name);
   admSet(!!(u && u.admin));
   const el = $('lk'); if (el) el.remove();
@@ -252,11 +280,12 @@ function lkTry() {
 function lockNow() {
   if (!S.pin) return toast('لم يُعيَّن رمز المدير بعد');
   if (!lkNeeded()) return toast('لا رمز لك بعد: اطلب من المدير تعيين رمز لك');
+  admSet(false);
   try { localStorage.setItem('shopLock', '1'); } catch (e) { }
   lkShow();
 }
 const lkDue = () => lkNeeded() && !$('lk') && !$('lg') && Date.now() - LAST > lkSecs() * 1000;
-addEventListener('visibilitychange', () => { if (document.hidden) lkStore(); else if (lkDue()) lockNow(); });
+addEventListener('visibilitychange', () => { if (document.hidden) lkStore(); else if (lkDue()) { if (isAdmin()) lgShow(); else lockNow(); } });
 setInterval(() => {
   if ([...document.querySelectorAll('video')].some(v => v.srcObject && !v.paused)) LAST = Date.now();   // أثناء مسح الكاميرا لا نقفل
   if (!lkDue()) return;

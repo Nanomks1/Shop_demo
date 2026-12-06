@@ -4,14 +4,10 @@
    يُحمَّل بعد adminset.js وقبل app.js.
    ============================================================ */
 const meU = () => S.users.find(u => u.name == S.me) || null;
-
-/* ---------- سجل النشاط (للمدير فقط · آخر 60 يوماً · يتزامن مشفّراً) ---------- */
+/* ---------- سجل النشاط (للمدير فقط · يتزامن مشفّراً) ---------- */
 const LOGMAX = 800;
 const CCOLL = { rp: 'صيانة', debt: 'دين', req: 'طلب زبون', used: 'شراء مستعمل' };   // سجلات الزبائن: لا نكتب أسماءها في السجل
 const logLbl = (coll, label) => CCOLL[coll] ? CCOLL[coll] + ' (سجل زبون)' : String(label || '');
-function logAct(a, d) {
-  try { const L = S.log = S.log || []; L.push({ id: uid(), t: Date.now(), by: S.me || '', a, d: String(d || '').slice(0, 120) }); } catch (e) { }
-}
 function logPrune() {
   try {
     const cut = Date.now() - lgDays() * 864e5; let L = (S.log || []).filter(x => x && x.t > cut);
@@ -19,35 +15,87 @@ function logPrune() {
     if (L.length != (S.log || []).length) S.log = L;
   } catch (e) { }
 }
+function logAct(a, d) {
+  try {
+    const L = S.log = S.log || [];
+    L.push({ id: uid(), t: Date.now(), by: S.me || '', a, d: String(d || '').slice(0, 120) });
+    if (L.length > LOGMAX + 40) logPrune();
+  } catch (e) { }
+}
 /* تغيير الأسعار: نكتشفه عند الحفظ بمقارنة الأسعار بآخر لقطة (لا نسجّل أثناء المزامنة) */
 let PW = null;
-const pwLbl = i => (i.sec == 'acc' && typeof acName == 'function') ? acName(i) : ([i.brand, i.name, i.cap].filter(Boolean).join(' ') || i.sec || '');
+function pwLbl(i) {
+  if (!i) return '';
+  if (i.sec == 'acc' && typeof acName == 'function') return acName(i);
+  if (i.sec == 'glass') {
+    const g = (S.gg || []).find(x => x.id == i.gid);
+    const ms = g ? (typeof gMods == 'function' ? gMods(g, i.ty) : g.models) : [];
+    return 'زجاج ' + (i.ty || '') + (ms.length ? ': ' + ms.slice(0, 2).join(' / ') : '');
+  }
+  if (i.sec == 'case' && typeof csNm == 'function') return 'بوشيط ' + csNm(i);
+  return [i.brand, i.name, i.cap].filter(Boolean).join(' ') || i.sec || '';
+}
 function pwMap() {
   const m = {};
-  (S.items || []).forEach(i => { if (i && i.price) m['i' + i.id] = [String(i.price), pwLbl(i)]; });
-  (S.gg || []).forEach(g => { if (g && g.price) m['g' + g.id] = [String(g.price), 'أنتي كاس ' + (g.models || []).slice(0, 2).join('، ')]; });
-  (S.guide || []).forEach(g => { if (g && g.p) m['d' + g.id] = [String(g.p), 'تسعيرة ' + (g.m || '') + ' ' + (g.f || '')]; });
+  (S.items || []).forEach(i => { if (i && i.id) m['i' + i.id] = [String(i.price ?? '').trim(), pwLbl(i)]; });
+  (S.guide || []).forEach(g => {
+    if (!g || !g.id) return;
+    const lbl = 'تسعيرة ' + (g.m || '') + ' ' + (g.f || '');
+    m['d' + g.id] = [String(g.p ?? '').trim(), lbl];
+    m['d2_' + g.id] = [String(g.p2 ?? '').trim(), lbl + ' (أصلي)'];
+  });
   return m;
 }
 function pwWatch() {
   try {
     const n = pwMap(), busy = typeof SYS != 'undefined' && SYS.busy;
-    if (PW && !busy) { let c = 0; for (const k in n) { if (PW[k] && PW[k][0] != n[k][0] && c++ < 6) logAct('تغيير سعر', n[k][1] + ': ' + PW[k][0] + ' ← ' + n[k][0]); } }
+    if (PW && !busy) {
+      let c = 0;
+      for (const k in n) {
+        if ((k in PW) && PW[k][0] !== n[k][0] && (PW[k][0] || n[k][0]) && c++ < 6) {
+          logAct('تغيير سعر', n[k][1] + ': ' + (PW[k][0] || '—') + ' ← ' + (n[k][0] || '—'));
+        }
+      }
+    }
     PW = n;
   } catch (e) { }
 }
 HK.save.push(pwWatch);
 logPrune(); PW = pwMap();
+let CTL_LQ = '', CTL_LU = '', CTL_LL = 80;
+function ctlLogHtml() {
+  const nq = nz(CTL_LQ || '');
+  let L = (S.log || []).slice().sort((a, b) => b.t - a.t);
+  if (CTL_LU) L = L.filter(x => (x.by || '') == CTL_LU);
+  if (nq) L = L.filter(x => nzHit(nz([x.a, x.by, x.d].join(' ')), CTL_LQ, nq));
+  const vis = L.slice(0, CTL_LL), rem = L.length - vis.length;
+  return (vis.map(x => `<div class="card"><div class="row2"><b>${esc(x.a)}</b><span class="m"><bdi>${fd(x.t)}</bdi></span></div><div class="m">${esc(x.by || '—')}${x.d ? ' · ' + esc(x.d) : ''}</div></div>`).join('')
+    || emptyBox(nq || CTL_LU ? 'لا توجد عمليات مطابقة' : 'لا توجد عمليات مسجلة بعد'))
+    + (rem > 0 ? `<button type="button" class="btn s" onclick="ctlLogMore()">عرض المزيد (+${Math.min(80, rem)} من ${rem} متبقية)</button>` : '');
+}
+function ctlLogF(q) {
+  CTL_LQ = q; CTL_LL = 80;
+  const b = $('ctl_lgl'); if (b) b.innerHTML = ctlLogHtml();
+}
+function ctlLogMore() {
+  CTL_LL += 80;
+  const b = $('ctl_lgl'); if (b) b.innerHTML = ctlLogHtml();
+}
 VW.st_log = () => {
   if (!isAdmin()) return { t: 'سجل النشاط', h: '<p class="m">للمدير فقط.</p>' };
-  const A = S.log || [], L = A.slice().sort((a, b) => b.t - a.t).slice(0, 150);
+  const A = S.log || [], users = [...new Set(A.map(x => x.by).filter(Boolean))];
+  if (CTL_LU && !users.includes(CTL_LU)) CTL_LU = '';
+  const uTags = users.length > 1
+    ? `<div class="sec-tags" style="margin-bottom:8px"><button class="tag ${!CTL_LU ? 'on' : ''}" onclick="CTL_LU='';CTL_LL=80;render()">الكل (${A.length})</button>${users.map(u => `<button class="tag ${CTL_LU == u ? 'on' : ''}" onclick="CTL_LU=${esc(JSON.stringify(u))};CTL_LL=80;render()">${esc(u)}</button>`).join('')}</div>`
+    : '';
   return {
     t: 'سجل النشاط',
-    h: `<p class="m">آخر ${lgDays()} يوماً · ${A.length} عملية${A.length > 150 ? ' (يُعرض الأحدث 150)' : ''} · يسجّل الحذف والاسترجاع وتغيير الأسعار والمستخدمين والصلاحيات والاستعادة.</p>`
-      + (L.map(x => `<div class="card"><div class="row2"><b>${esc(x.a)}</b><span class="m"><bdi>${fd(x.t)}</bdi></span></div><div class="m">${esc(x.by || '—')}${x.d ? ' · ' + esc(x.d) : ''}</div></div>`).join('') || emptyBox('لا توجد عمليات مسجلة بعد'))
+    h: `<p class="m">آخر ${lgDays()} يوماً · ${A.length} عملية · يسجّل الحذف والاسترجاع وتغيير الأسعار والمستخدمين والصلاحيات والاستعادة.</p>`
+      + uTags
+      + `<input placeholder="ابحث في السجل: عملية، مستخدم، صنف..." value="${esc(CTL_LQ)}" oninput="ctlLogF(this.value)">`
+      + `<div id="ctl_lgl">${ctlLogHtml()}</div>`
   };
 };
-
 /* ---------- صلاحيات لكل مستخدم + وضع مبسّط + إخفاء أقسام ---------- */
 const HKEYS = () => [...SECS.map(s => [s[0], s[1]]), ['rp', 'تبويب الصيانة'], ['rep', 'تبويب التقرير']];
 VW.st_uacc = () => {
@@ -72,7 +120,8 @@ function uLite(i) { if (!isAdmin()) return toast('للمدير فقط'); const u
 function uHs(i, k) {
   if (!isAdmin()) return toast('للمدير فقط');
   const u = S.users[i]; if (!u) return;
-  upd(() => { const a = (u.hs || []).slice(), j = a.indexOf(k); if (j < 0) a.push(k); else a.splice(j, 1); if (a.length) u.hs = a; else delete u.hs; logAct('إخفاء قسم', u.name + ': ' + k + (j < 0 ? ' ← مخفي' : ' ← ظاهر')); });
+  const hLbl = (HKEYS().find(x => x[0] == k) || [, k])[1];
+  upd(() => { const a = (u.hs || []).slice(), j = a.indexOf(k); if (j < 0) a.push(k); else a.splice(j, 1); if (a.length) u.hs = a; else delete u.hs; logAct('إخفاء قسم', u.name + ': ' + hLbl + (j < 0 ? ' ← مخفي' : ' ← ظاهر')); });
 }
 const homeLite = () => !!(meU() || {}).lite;
 function navList() {
@@ -104,7 +153,6 @@ VW.st_hm = () => {
       + '<button class="btn s" onclick="hmReset()">إعادة الترتيب الافتراضي</button>'
   };
 };
-
 /* ---------- أجهزة المحل ---------- */
 const DEVOLD = 3 * 864e5;
 function devName() { const u = navigator.userAgent || ''; return /iPhone|iPad/.test(u) ? 'آيفون' : /Android/.test(u) ? 'أندرويد' : /Windows|Macintosh|Linux/.test(u) ? 'حاسوب' : 'جهاز'; }
@@ -117,6 +165,14 @@ function devTouch() {
     d.t = n; d.who = S.me || ''; d.v = v; save();
   } catch (e) { }
 }
+function devRename(id) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const d = (S.dev || []).find(x => x.id == id); if (!d) return;
+  ask('تسمية الجهاز', [{ k: 'n', l: 'اسم الجهاز (مثال: هاتف الكونطوار)', v: d.nm || '' }]).then(v => {
+    if (!v || !v.n.trim()) return;
+    upd(() => { d.nm = v.n.trim().slice(0, 40); logAct('تسمية جهاز', d.nm); });
+  });
+}
 function devForget(id) { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.dev = (S.dev || []).filter(x => x.id != id); }); }
 VW.st_dev = () => {
   if (!isAdmin()) return { t: 'أجهزة المحل', h: '<p class="m">للمدير فقط.</p>' };
@@ -125,11 +181,10 @@ VW.st_dev = () => {
   return {
     t: 'أجهزة المحل',
     h: '<p class="m">كل هاتف يظهر هنا بعد أن يزامن مرة. «غائب» يعني لم يزامن منذ 3 أيام، و«قديم» يعني إصداره أقدم من هذا الجهاز.</p>'
-      + (L.map(d => { const old = n - d.t > DEVOLD, ver = (parseInt(String(d.v || '').replace(/\D/g, '')) || 0) < (parseInt(String(cur || '').replace(/\D/g, '')) || 0); return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
+      + (L.map(d => { const old = n - d.t > DEVOLD, ver = (parseInt(String(d.v || '').replace(/\D/g, '')) || 0) < (parseInt(String(cur || '').replace(/\D/g, '')) || 0); return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div><button class="btn s sm" onclick="devRename('${d.id}')">تسمية</button>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
       + '<h3>هاتف ضائع أو مسروق؟</h3><div class="card"><div class="m">1) غيّر كلمة سر حساب المحل في Supabase، فيطلب كل جهاز إعادة إدخالها وينقطع المفقود عن المزامنة.<br>2) غيّر رمز المدير من «المستخدمين».<br>3) إن كان رمز التشفير معروفاً لمن لا يجب أن يعرفه فأعد إعداد المزامنة برمز جديد على كل الأجهزة.</div></div>'
   };
 };
-
 /* ---------- رسالة المعلم ---------- */
 const msgActive = () => { const m = S.cfg.msg; return m && m.tx && (!m.exp || m.exp > Date.now()) ? m : null; };
 function msgEd() {
@@ -147,7 +202,6 @@ function ctlMsg() {
   if (!m || x == m.id) return '';
   return `<div class="card" style="border:1px solid var(--p);margin:8px 0"><div class="row2"><b>رسالة المعلم</b><button class="bkx" onclick="msgX('${m.id}')" aria-label="إغلاق">✕</button></div><div style="white-space:pre-wrap;margin-top:4px">${esc(m.tx)}</div></div>`;
 }
-
 /* ---------- التنظيف التلقائي وتقدير الامتلاء ---------- */
 function trashDays() { return +(S.cfg.trD) || 30; }
 function lgDays() { return +(S.cfg.lgD) || 60; }
@@ -156,7 +210,10 @@ const clnLbl = (L, v) => (L.find(x => x[0] == v) || [0, v + ' يوم'])[1];
 function clnEd(k) {
   if (!isAdmin()) return toast('للمدير فقط');
   const T = k == 'trD' ? CLN_T : CLN_L, cur = k == 'trD' ? trashDays() : lgDays();
-  ask(k == 'trD' ? 'مدة حفظ المحذوفات' : 'مدة حفظ سجل النشاط', [{ k: 'd', l: 'الحفظ لمدة', t: 'sel', o: T.map(x => x[1]), v: clnLbl(T, cur) }]).then(v => { const o = v && T.find(x => x[1] == v.d); if (o) upd(() => { S.cfg[k] = o[0]; }); });
+  ask(k == 'trD' ? 'مدة حفظ المحذوفات' : 'مدة حفظ سجل النشاط', [{ k: 'd', l: 'الحفظ لمدة', t: 'sel', o: T.map(x => x[1]), v: clnLbl(T, cur) }]).then(v => {
+    const o = v && T.find(x => x[1] == v.d);
+    if (o) upd(() => { S.cfg[k] = o[0]; if (k == 'lgD') logPrune(); });
+  });
 }
 function clnAuto() {
   if (!isAdmin()) return toast('للمدير فقط');
@@ -166,14 +223,18 @@ function clnAuto() {
 }
 function autoClean() {
   try {
-    if (!+(S.cfg.rpAuto) || typeof rpOld != 'function' || typeof snapPre != 'function') return;
-    if ($('lg') || $('lk')) { setTimeout(autoClean, 30000); return; }   // لا تنظيف قبل تسجيل الدخول
+    if (LOAD_BAD || !+(S.cfg.rpAuto) || typeof rpOld != 'function' || typeof snapPre != 'function') return;
+    if ($('lg') || $('lk') || SH || (typeof SYS != 'undefined' && SYS.busy)) { setTimeout(autoClean, 30000); return; }
     const a = rpOld().slice(0, 100); if (!a.length) return;
     snapPre().then(() => {
-      const ids = new Set(a.map(x => x.id)); S.rp = S.rp.filter(x => !ids.has(x.id));
-      logAct('أرشفة تلقائية', a.length + ' صيانة مسلّمة قديمة'); save();
+      if (LOAD_BAD || !+(S.cfg.rpAuto) || SH || (typeof SYS != 'undefined' && SYS.busy)) { setTimeout(autoClean, 30000); return; }
+      const a2 = rpOld().slice(0, 100); if (!a2.length) return;
+      const ids = new Set(a2.map(x => x.id)); S.rp = S.rp.filter(x => !ids.has(x.id));
+      a2.forEach(x => { if (typeof delImg == 'function') delImg(x.id); });
+      logAct('أرشفة تلقائية', a2.length + ' صيانة مسلّمة قديمة'); save();
       if (typeof cleanOldRpMedia == 'function') cleanOldRpMedia();
-      render();
+      const act = (document.activeElement || {}).tagName || '';
+      if (!SH && !/INPUT|TEXTAREA|SELECT/.test(act)) render();
     }).catch(() => { });
   } catch (e) { }
 }
@@ -201,7 +262,6 @@ VW.st_clean = () => {
       + stFillCard()
   };
 };
-
 /* ---------- حماية الدخول ---------- */
 const ADMIN_PMIN = 6;
 const lkTries = () => +(S.cfg.lkN) || 5, lkWait = () => +(S.cfg.lkW) || 10;
@@ -222,7 +282,6 @@ VW.st_sec = () => {
       + `<div class="card"><div class="m">رمز المدير الجديد لا يقل عن ${ADMIN_PMIN} أرقام (رمز الموظف 4 على الأقل). رمز المدير الحالي إن كان أقصر يبقى يعمل حتى تغيّره من «المستخدمين». ورموز الموظفين يحددها المدير وحده وتتزامن.</div></div>`
   };
 };
-
 /* ---------- التسجيل في قائمة المزيد ---------- */
 MORE.push(
   { g: 'dev', o: 15, l: 'ترتيب الرئيسية', d: 'إخفاء الأقسام وترتيبها في رئيسية هذا الجهاز', fn: "go('st_hm')" },
