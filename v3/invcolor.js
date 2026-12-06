@@ -1,13 +1,18 @@
 /* ============================================================
-   invcolor.js — الألوان: اقتراح ألوان الموديل أولاً + قراءة اللون من الصورة (كاميرا داخل التطبيق)
-   يُحمَّل بعد barcode.js (يستعمل camErr) ويعتمد على csHex من invpochette.js.
+   invcolor.js — الألوان: اقتراح ألوان الموديل أولاً + قراءة اللون من الصورة (كاميرا أو معرض داخل التطبيق)
+   يُحمَّل بعد barcode.js (يستعمل camErr و bcx) ويعتمد على csHex من invpochette.js.
    ============================================================ */
+/* ---------- تفعيل وإخفاء زر «من الصورة» وفق إعداد المدير ---------- */
+const colCamOn = () => typeof bcx == 'function' ? !!bcx('camCol') : true;
+function colSyncAttr() { document.documentElement.dataset.colcam = colCamOn() ? '1' : '0'; }
+colSyncAttr();
+HK.render.push(colSyncAttr);
 /* ---------- اقتراح الألوان لكل موديل (تظهر أولاً بعلامة ★) ---------- */
 const colTop = cnt => Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4);
-function colSugPh() {   // الهواتف: ألوان نفس الموديل المسجلة سابقاً، وإلا الأكثر استعمالاً
+function colSugPh() {   // الهواتف: ألوان نفس الموديل المسجلة سابقاً (تشمل المباع)، وإلا الأكثر استعمالاً
   const el = $('pm'), n = nz(el ? el.value : ''), b = FS.v.brand, mine = {}, all = {};
-  ph().forEach(i => {
-    if (!i.color) return;
+  S.items.forEach(i => {
+    if (i.sec != 'phones' || !i.color) return;
     all[i.color] = (all[i.color] || 0) + 1;
     if (n && nz(i.name) == n && (!b || i.brand == b)) mine[i.color] = (mine[i.color] || 0) + 1;
   });
@@ -22,7 +27,7 @@ function colSugCs(id) {   // البوشيط: ألوان الموديل (الأق
   return { t: 'الأكثر استعمالاً', a: colTop(all) };
 }
 let CRT = 0;
-function colRef() { clearTimeout(CRT); CRT = setTimeout(() => { if ($('cc')) chipsR(); }, 250); }   // تحديث الاقتراح أثناء كتابة الموديل
+function colRef() { clearTimeout(CRT); CRT = setTimeout(() => { if ($('cc') && !FS.add) chipsR(); }, 250); }   // تحديث الاقتراح أثناء كتابة الموديل دون مسح حقل الإضافة
 /* ---------- اللون من الصورة ---------- */
 const COL_BASE = ['أسود', 'أبيض', 'فضي', 'رمادي', 'أزرق', 'كحلي', 'سماوي', 'تركوازي', 'أخضر', 'أصفر', 'ذهبي', 'برتقالي', 'أحمر', 'وردي', 'بنفسجي', 'ليلكي', 'بني', 'بيج'];
 function colLab(c) {
@@ -45,44 +50,94 @@ function colNear(rgb) {
   if (can('tags')) COL_BASE.forEach(n => add(n, true));
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
 }
-let CCS = null, COLC = [];
-function colCamStop() { if (CCS) { CCS.getTracks().forEach(t => t.stop()); CCS = null; } const o = $('colcam'); if (o) o.remove(); if (typeof ovSyncInert == 'function') ovSyncInert(); }
-HK.hide.push(colCamStop);
+let CCS = null, COLC = [], COL_URL = '', COL_RUN = 0;
+function colCamStop() {
+  COL_RUN++;
+  if (CCS) { CCS.getTracks().forEach(t => t.stop()); CCS = null; }
+  if (COL_URL) { try { URL.revokeObjectURL(COL_URL); } catch (e) { } COL_URL = ''; }
+  const o = $('colcam'); if (o) o.remove();
+  if (typeof ovSyncInert == 'function') ovSyncInert();
+}
+HK.hide.push(() => { clearTimeout(CRT); colCamStop(); });
+function colCamFallback(msg) {
+  const box = $('colbox'), sb = $('colshot'), res = $('colres');
+  if (box) box.hidden = true;
+  if (sb) sb.hidden = true;
+  if (res) res.innerHTML = `<p class="rs">${esc(msg)}</p><p class="m" style="margin-top:4px">يمكنك اختيار صورة للهاتف أو البوشيط من المعرض لاكتشاف لونه تلقائياً:</p>`;
+}
 function colCam() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('الكاميرا غير متاحة في هذا المتصفح');
+  if (!colCamOn()) return toast('ميزة اللون من الصورة معطّلة من الإعدادات');
   colCamStop();
+  const runId = ++COL_RUN;
   const o = document.createElement('div'); o.id = 'colcam'; o.className = 'colcam'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'التقاط اللون');
-  o.innerHTML = `<div class="cc-box"><video id="colv" autoplay playsinline muted></video><div class="cc-aim"></div></div>`
+  o.innerHTML = `<div id="colbox" class="cc-box"><video id="colv" autoplay playsinline muted></video><img id="colimg" hidden alt="صورة اللون"><div class="cc-aim"></div></div>`
     + `<div class="cc-res" id="colres"><p class="m">ضع لون الهاتف أو الغطاء داخل المربع، ثم اضغط «التقاط اللون». تجنّب انعكاس الضوء.</p></div>`
-    + `<div class="cc-acts"><button type="button" class="btn s" onclick="colCamStop()">إغلاق</button><button type="button" class="btn" onclick="colShot()">التقاط اللون</button></div>`;
+    + `<div class="cc-acts"><button type="button" class="btn s" onclick="colCamStop()">إغلاق</button><button type="button" class="btn s" onclick="$('col_fi').click()">من المعرض</button><button type="button" id="colshot" class="btn" onclick="colShot()">التقاط اللون</button></div>`
+    + `<input id="col_fi" type="file" accept="image/*" hidden onchange="colFromFile(this.files[0]);this.value=''">`;
   document.body.appendChild(o);
   if (typeof ovSyncInert == 'function') ovSyncInert();
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => {
-    if (!$('colcam')) { s.getTracks().forEach(t => t.stop()); return; }
-    CCS = s; $('colv').srcObject = s;
-  }).catch(e => { colCamStop(); toast(camErr(e), 0, 15000); });
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    colCamFallback(camErr({ name: window.isSecureContext ? 'NotFoundError' : 'SecurityError' }));
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }).then(s => {
+    if (!$('colcam') || runId !== COL_RUN) { s.getTracks().forEach(t => t.stop()); return; }
+    CCS = s;
+    const v = $('colv');
+    if (v) { v.srcObject = s; v.play().catch(() => { }); }
+  }).catch(e => {
+    if ($('colcam') && runId === COL_RUN) colCamFallback(camErr(e));
+  });
+}
+function colFromFile(f) {
+  if (!f || !$('colcam')) return;
+  if (CCS) { CCS.getTracks().forEach(t => t.stop()); CCS = null; }
+  if (COL_URL) { try { URL.revokeObjectURL(COL_URL); } catch (e) { } }
+  COL_URL = URL.createObjectURL(f);
+  const im = $('colimg'), v = $('colv'), box = $('colbox'), sb = $('colshot');
+  if (!im) return;
+  im.onload = () => {
+    if (v) v.hidden = true;
+    im.hidden = false;
+    if (box) box.hidden = false;
+    if (sb) sb.hidden = false;
+    colShot();
+  };
+  im.onerror = () => {
+    try { URL.revokeObjectURL(COL_URL); } catch (e) { }
+    COL_URL = '';
+    toast('تعذر قراءة الصورة');
+  };
+  im.src = COL_URL;
 }
 function colShot() {
-  const v = $('colv'), aim = document.querySelector('#colcam .cc-aim');
-  if (!v || !aim || !v.videoWidth) return toast('الكاميرا لم تجهز بعد');
-  const vr = v.getBoundingClientRect(), ar = aim.getBoundingClientRect();
-  const sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), side = Math.max(8, Math.round(ar.width / sc));
+  const v = $('colv'), im = $('colimg'), aim = document.querySelector('#colcam .cc-aim');
+  const useImg = !!(im && !im.hidden && im.naturalWidth > 0);
+  const src = useImg ? im : v;
+  const w0 = useImg ? (im.naturalWidth || 0) : (v ? v.videoWidth || 0 : 0);
+  const h0 = useImg ? (im.naturalHeight || 0) : (v ? v.videoHeight || 0 : 0);
+  if (!src || !aim || !w0 || !h0) return toast('الكاميرا لم تجهز بعد');
+  const vr = src.getBoundingClientRect(), ar = aim.getBoundingClientRect();
+  if (!vr.width || !vr.height || !ar.width) return;
+  const sc = Math.max(vr.width / w0, vr.height / h0), side = Math.max(8, Math.round(ar.width / sc));
   const c = document.createElement('canvas'); c.width = c.height = 16;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(v, v.videoWidth / 2 - side / 2, v.videoHeight / 2 - side / 2, side, side, 0, 0, 16, 16);
+  x.drawImage(src, w0 / 2 - side / 2, h0 / 2 - side / 2, side, side, 0, 0, 16, 16);
   const d = x.getImageData(0, 0, 16, 16).data, px = [];
   for (let k = 0; k < d.length; k += 4) px.push([d[k], d[k + 1], d[k + 2], d[k] * .299 + d[k + 1] * .587 + d[k + 2] * .114]);
   px.sort((p, q) => p[3] - q[3]);
-  const use = px.slice(0, Math.ceil(px.length * .85)), rgb = [0, 1, 2].map(k => Math.round(use.reduce((s, p) => s + p[k], 0) / use.length));   // نتجاهل ألمع 15% (انعكاس الضوء)
+  /* تجاهل أغمق 10% (الظل) وألمع 20% (انعكاس الضوء) لأخذ الـ 70% الوسطى */
+  const lo = Math.floor(px.length * .10), hi = Math.max(lo + 1, Math.ceil(px.length * .80));
+  const use = px.slice(lo, hi), rgb = [0, 1, 2].map(k => Math.round(use.reduce((s, p) => s + p[k], 0) / use.length));
   COLC = colNear(rgb);
-  $('colres').innerHTML = `<div class="row2" style="gap:10px"><span class="cc-sw" style="background:rgb(${rgb.join(',')})"></span><b style="flex:1">اللون الملتقط — اختر الأقرب:</b></div>`
+  $('colres').innerHTML = `<div class="cc-row"><span class="cc-sw" style="background:rgb(${rgb.join(',')})"></span><b class="f1">اللون الملتقط — اختر الأقرب:</b></div>`
     + (COLC.length ? `<div>${COLC.map((c, k) => `<button type="button" class="tag" onclick="colPick(${k})"><span class="cc-sw s" style="background:${c.h}"></span>${esc(c.n)}${c.isNew ? ' (جديد)' : ''}</button>`).join('')}</div>` : '<p class="m">لا توجد ألوان معروفة للمقارنة: أضف ألواناً بأسماء شائعة (أسود، أبيض، أزرق...) من الإعدادات.</p>');
 }
 function colPick(k) {
   const c = COLC[k]; if (!c) return;
   if (!S.tags.color.includes(c.n)) {
     if (!can('tags')) return toast('إضافة لون جديد للمدير فقط');
-    S.tags.color.push(c.n); if (typeof tagSort == 'function') tagSort(S.tags.color, 'color'); save();
+    S.tags.color.push(c.n); save();
   }
   FS.v.color = c.n; colCamStop(); chipsR();
 }

@@ -230,7 +230,8 @@ function csDo(id, label, fn) {
 const csShR = id => { if (SH && $('sh') && $('sh').querySelector(`h3[data-cs="${id}"]`)) csSheetR(id); };
 /* ---------- نافذة الموديل: − / + لكل لون ---------- */
 let CQ = '', CSCODE = '', CSD = {}, CSUP = 0, CSVMC = 0;   // CSUP = موديل زادت كميته أثناء النافذة (لفحص طلبات الزبائن عند الإغلاق)
-function csClosed() { const id = CSUP; CSUP = 0; const i = id && find(id); if (i) reqChk(csReqT(i), 1); }
+function csClosed() { CSCODE = ''; const id = CSUP; CSUP = 0; const i = id && find(id); if (i) reqChk(csReqT(i), 1); }
+HK.hide.push(() => { CSCODE = ''; });
 const csGo = (f, id) => { finish(null); setTimeout(() => window[f](id), 450); };
 const csGoV = (f, id, vid) => { finish(null); setTimeout(() => window[f](id, vid), 450); };
 function csOpen(id) { if (!find(id)) return; CSUP = 0; csSheetR(id); sheetOpen(csClosed); }
@@ -465,6 +466,9 @@ function csAddOk(more) {
       if (CSD.ty) i.ty = CSD.ty;
       if (CSCODE) { i.code = CSCODE; CSCODE = ''; }
       S.items.push(i); CSD = { id: i.id };
+    } else if (CSCODE) {
+      if (!i.code) i.code = CSCODE;
+      CSCODE = '';
     }
     if (pr && can('price')) i.price = pr;
     csN(i); i.v = i.v || [];

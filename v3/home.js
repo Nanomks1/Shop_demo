@@ -45,10 +45,11 @@ function sq(q, now) {
   if (q && !QP) { QP = 1; history.pushState({ V, q: 1 }, ''); }
   Q = q;
   const hasQ = !!(q && String(q).trim());
+  if (hasQ && V.bc) delete V.bc;
   const cBtn = $('q_clr'); if (cBtn) cBtn.hidden = !hasQ;
   const hm = $('hm'); if (hm) hm.hidden = hasQ;
   clearTimeout(SQ_T);
-  const run = () => { const r = $('res'); if (r) r.innerHTML = hasQ ? srch(q) : ''; };
+  const run = () => { const r = $('res'); if (r) r.innerHTML = hasQ ? srch(q) : (V.bc && typeof bcResHtml == 'function' ? bcResHtml(V.bc) : ''); };
   if (!hasQ || now) run();
   else SQ_T = setTimeout(run, 90);
 }
@@ -117,7 +118,7 @@ const ST_TOOLS = [
 ];
 const MORE_MAP = { data: 'adm', usr: 'adm', look: 'dev', rep: 'work', shop: 'sec' };
 const moreOk = x => (!x.ao || isAdmin()) && (!x.cn || can(x.cn));
-const AOFN = ['st_users', 'st_sync', 'st_diag', 'st_shop', 'st_rnd', 'st_dbt', 'st_req', 'st_dict', 'st_wa', 'st_rep', 'st_bk', 'st_snap', 'st_log', 'st_dev'];   // صفحات للمدير فقط (تُخفى من المزيد والبحث عن الموظف)
+const AOFN = ['st_users', 'st_sync', 'st_diag', 'st_shop', 'st_rnd', 'st_dbt', 'st_req', 'st_dict', 'st_wa', 'st_bc', 'st_rep', 'st_bk', 'st_snap', 'st_log', 'st_dev'];   // صفحات للمدير فقط (تُخفى من المزيد والبحث عن الموظف)
 const moreGrp = x => MG.some(m => m[0] == x.g) ? x.g : (MORE_MAP[x.g] || 'work');
 const moreDesc = x => x.d || (x.fn && x.fn.includes('st_sync') ? 'ربط هاتفين أو أكثر ليتطابقوا في البيانات' : '');
 const STX = [
@@ -127,6 +128,7 @@ const STX = [
   ['أيام العطلة الأسبوعية (بلا تذكير)', "go('st_shop')", 'العمل اليومي', 'عطلة أحد جمعة تقرير تعبئة'],
   ['قاموس البحث والمترادفات', "go('st_dict')", 'العمل اليومي', 'كلمات دارجة فرنسي إنجليزي عربي'],
   ['قوالب رسائل الواتساب', "go('st_wa')", 'العمل اليومي', 'نص رسالة جاهز دين طلب زبون'],
+  ['الباركود والألوان (البيع السريع، الصوت، التقاط اللون)', "go('st_bc')", 'العمل اليومي', 'مسح باركود صوت كاميرا لون'],
   ['الجولة اليومية: غير مؤكد بعد (أيام)', "go('st_rnd')", 'العمل اليومي', 'جرد تأكيد مخزون'],
   ['حالة الاستلام والأمانات في الصيانة', "go('st_tg',{g:'rpchk'})", 'الصيانة', 'شريحة سيم ميموري بوشيط شاشة مكسورة'],
   ['مدة الضمان الافتراضية وحدود التأخير والأرشفة', "go('st_c',{c:'rp'})", 'الصيانة', 'متأخر منسي ضمان أرشفة'],
@@ -363,7 +365,7 @@ function tgAdd(g) {
   if (!can('tags')) return toast('للمدير فقط');
   ask('وسم جديد: ' + TG[g], [{ k: 't', l: 'الاسم' }]).then(v => {
     const t = v && v.t.trim();
-    if (t && !(S.tags[g] || []).includes(t)) upd(() => { S.tags[g] = S.tags[g] || []; S.tags[g].push(t); if (typeof tagSort == 'function') tagSort(S.tags[g], g); if (g == 'brand' && typeof autoBc == 'function') autoBc(t); });
+    if (t && !(S.tags[g] || []).includes(t)) upd(() => { S.tags[g] = S.tags[g] || []; S.tags[g].push(t); if (g == 'brand' && typeof autoBc == 'function') autoBc(t); });
   });
 }
 /* ---------- المحذوفات ---------- */

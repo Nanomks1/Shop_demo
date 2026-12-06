@@ -1,4 +1,4 @@
-const CACHE = 'aziz-shop-v3-128';
+const CACHE = 'aziz-shop-v3-129';
 const ASSETS = [
   './',
   './index.html',
@@ -54,7 +54,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  const u = e.request.url, same = u.startsWith(self.location.origin), font = u.includes('fonts.googleapis.com') || u.includes('fonts.gstatic.com');
+  const u = e.request.url, same = u.startsWith(self.location.origin), font = u.includes('fonts.googleapis.com') || u.includes('fonts.gstatic.com') || u.includes('jsdelivr.net');
   if (!same && !font) return;
   if (font) {
     e.respondWith(

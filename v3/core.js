@@ -352,7 +352,20 @@ function hideSheet() {
   if (prev && prev.isConnected && prev.offsetParent !== null) { try { prev.focus({ preventScroll: true }); } catch (e) { } }
 }
 const finish = v => { if (!SHR) return; SHR.val = v; draftClear(); history.back(); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && SH && !$('lk') && !$('lg') && !$('colcam')) finish(null); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('colcam') && typeof colCamStop == 'function') { colCamStop(); return; }
+  if (SH && !$('lk') && !$('lg')) finish(null);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (typeof colCamStop == 'function') colCamStop();
+  if (typeof stopInlineScan == 'function') stopInlineScan();
+  if (typeof camStop == 'function') camStop();
+  if (typeof usCamStop == 'function') usCamStop();
+  if (typeof bcStop == 'function') bcStop();
+  if ($('bcv') && SH && typeof finish == 'function') finish(null);
+});
 /* ---------- مسودة النافذة: ما كتبته لا يضيع إن أُغلقت النافذة بالخطأ أو انقطع التطبيق ---------- */
 let SHD = 0, SHE = 0, SHARM = 0, DRT = 0;   // SHD: كُتب شيء · SHE: فُتحت كإدخال جديد · SHARM: تنبيه الرجوع
 const DRK = 'shopDraft', DR_DEF = ['pcnt', 'cq', 'pa', 'rq', 'gd_f', 'r_war'];

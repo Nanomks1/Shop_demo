@@ -226,7 +226,10 @@ VW.req = () => {
 };
 function bcNewRp() { $('sh').innerHTML = ''; const rec = { imei: BCODE }; sheetOpen(v => rDone(v, rec)); rForm(rec); }
 BCX.push(() => `<button class="btn s sm" onclick="bcNewRp()">${I('tool')} + استلام صيانة</button>`);
-BCM.push(c => { const nc = nz(c); return S.rp.filter(r => r.imei && nz(r.imei).includes(nc)).map(r => rc(r)).join(''); });
+BCM.push(c => {
+  const nc = nz(c); if (nc.length < 6) return '';
+  return S.rp.filter(r => r.imei && String(r.imei).split(/[\s·,،]+/).map(nz).some(t => t === nc || (nc.length >= 8 && t.includes(nc)))).map(r => rc(r)).join('');
+});
 const rpArchDays = () => +(S.cfg && S.cfg.rpArchD) || 365;
 const rpArchLbl = () => (RP_ARCH_O.find(x => x[0] == rpArchDays()) || [0, rpArchDays() + ' يوم'])[1];
 function rpArchEd() {
