@@ -543,6 +543,12 @@ function restore(id, fromUndo) {
     else if (it) toast('أُعيد السجل لكن الهاتف المباع لم يعد في المخزون: راجع عدده');
   }
   if (t.coll == 'gg' && t.obj && t.obj._it) { const its = t.obj._it; delete t.obj._it; its.forEach(x => { if (!S.items.some(y => y.id == x.id)) S.items.push(x); }); }   // مجموعة الأنتي كاس تعود مع مخزونها
+  if (t.coll == 'ag' && t.obj) {
+    const its = t.obj._it; delete t.obj._it;
+    if (its) its.forEach(x => { if (!S.items.some(y => y.id == x.id)) S.items.push(x); });
+    if (t.obj._stub) { save(); render(); return; }
+    S.ag = (S.ag || []).filter(x => x.id != t.obj.id);
+  }
   if (t.coll == 'debt' && t.obj && t.obj.rp) {   // لا يُربط دينان بتذكرة صيانة واحدة
     const r = (S.rp || []).find(x => x.id == t.obj.rp);
     if (r && r.debt && r.debt != t.obj.id && (S.debt || []).some(x => x.id == r.debt)) { delete t.obj.rp; toast('أُعيد الدين دون ربطه: التذكرة مرتبطة بدين آخر'); }

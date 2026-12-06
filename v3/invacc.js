@@ -14,11 +14,11 @@ const acLim = i => i.lim ?? kc(i.kind).lim ?? lim('acl');
 const acSt = i => typeof i.cnt == 'number' ? (i.cnt <= 0 ? 'r' : i.cnt <= acLim(i) ? 'y' : 'g') : i.st;
 const ALB = { g: 'متوفر', y: 'قارب', r: 'نفد' };
 /* تنبيه «زبون سأل عنها» يُؤجَّل إلى ما بعد إغلاق النافذة (reqChk يتجاهله والنافذة مفتوحة) */
-const agTxt = d => [d.kind, d.conn, d.pw, d.tier, ...d.mem.map(i => [i.brand, fxIn(i), i.note].filter(Boolean).join(' '))].filter(Boolean).join(' ');
+const agTxt = d => [d.kind, d.conn, d.pw, d.tier, d.tier && 'فئة ' + d.tier, d.g && d.g.note, ...d.mem.map(i => [i.brand, i.name, fxIn(i), i.note].filter(Boolean).join(' '))].filter(Boolean).join(' ');
 const acStale = t => !!t && Date.now() - t > lim('stale') * 864e5;
 const acTierTxt = i => i.tier && String(i.price || '') !== String(i.tier) ? 'فئة ' + i.tier : '';
 /* ---- خيارات القسم القابلة للتشغيل/الإيقاف من إعدادات المدير (صفحة st_acx) ---- */
-const ACXD = { tr: 1, sb: 1, so: 1, gp: 1, oc: 1, dpb: 0 };
+const ACXD = { tr: 1, sb: 1, so: 1, gp: 1, oc: 1, pr: 1, dpb: 0 };
 const acx = k => { const v = (S.cfg.acx || {})[k]; return v === undefined ? ACXD[k] : v; };
 const AXL = [
   ['tr', 'الفئة إجبارية للكابل والشاحن عند الإضافة'],
@@ -26,6 +26,7 @@ const AXL = [
   ['so', 'ترتيب القائمة بالحالة أولاً (أحمر ← برتقالي ← أخضر)'],
   ['gp', 'أزرار −/+ على بطاقة المجموعة (عند وجود مجموع رقمي)'],
   ['oc', 'عدّاد «نفد X مرات هذا الشهر»'],
+  ['pr', 'إظهار شارة السعر على بطاقات مجموعات الكابلات والشواحن'],
   ['dpb', 'منع الصنف المكرر بدل التنبيه']
 ];
 function acxTog(k) { if (!isAdmin()) return toast('للمدير فقط'); upd(() => { S.cfg.acx = S.cfg.acx || {}; S.cfg.acx[k] = acx(k) ? 0 : 1; }); }
@@ -38,6 +39,14 @@ const ocTxt = o => acx('oc') && ocN(o) ? 'نفد ' + ocN(o) + (ocN(o) == 1 ? ' �
 let ACQ = '';
 const acReq = (t, w) => { if (SH) ACQ = t; else reqChk(t, w); };
 const acFlush = () => { if (ACQ) { const t = ACQ; ACQ = ''; reqChk(t, 1); } };
+function acNavSub(fn, arg) {
+  const q = ACQ; ACQ = '';
+  finish(null);
+  setTimeout(() => {
+    window[fn](arg);
+    if (q && fn != 'acDel' && fn != 'agDel') reqChk(q);
+  }, 450);
+}
 function acCard(i) {
   const s = acSt(i), cn = typeof i.cnt == 'number', cmp = isCmp('acc') && V.v == 'sec';
   const fxParts = S.fields.filter(f => f.sec == 'acc').map(f => fxVal(i, f).length ? f.name + ': ' + fxVal(i, f).join('، ') : '').filter(Boolean);
@@ -48,7 +57,7 @@ function acCard(i) {
   return cardH(`<div class="row2" style="flex-wrap:wrap;gap:6px"><span class="dotl" style="background:${DT[s]}"></span><div class="cmp-main" onclick="acOpen('${i.id}')"><b><bdi>${esc(acTitle(i))}</bdi></b>${sub ? `<div class="m">${sub}</div>` : ''}</div>${prBadge(i.price)}<div class="row2" style="gap:4px">${act}</div></div>`, colOf(i), 'cmp');
 }
 /* نافذة الإجراءات السفلية للإكسسوار (تفتح عند الضغط على السطر) */
-const acGo = (f, id) => { finish(null); setTimeout(() => window[f](id), 380); };
+const acGo = (f, id) => acNavSub(f, id);
 function acOpen(id) {
   const i = find(id); if (!i) return;
   acSheetR(id); sheetOpen(acFlush);
@@ -80,6 +89,7 @@ function acDup(id) {
   acForm({ kind: r.kind, conn: r.conn || '', name: r.name || '', brand: r.brand || '', tier: r.tier || '', pw: r.pw || '', price: r.price || '', lim: r.lim });
 }
 function acView() {
+  if (V.kk != null && S.tags.kind[V.kk] == null) V.kk = null;
   const j = V.kk, k = j == null ? null : S.tags.kind[j];
   const all = [...agList().map(d => ({ g: d, kind: d.kind })), ...S.items.filter(i => i.sec == 'acc' && !gkc(i.kind).g).map(i => ({ i, kind: i.kind }))];
   const stOf = x => x.g ? x.g.st : acSt(x.i), need = {};
@@ -88,6 +98,13 @@ function acView() {
   /* الحالة أولاً (أحمر ← برتقالي ← أخضر) ثم ترتيب المستخدم (الاسم/الأحدث) داخل كل حالة */
   const rows = srt(all.filter(x => (k == null || x.kind == k) && (!V.kn || stOf(x) != 'g') && (!V.sq || sqOk(x.g ? nz(agTxt(x.g)) : nzOf(x.i, nzText)))), 'acc', x => x.g ? x.g.title : acName(x.i), x => AORD[stOf(x)], x => x.g ? x.g.at : x.i.at).sort((x, y) => acx('so') ? AORD[stOf(x)] - AORD[stOf(y)] : 0);
   const pg = pgSlice('ac', rows);
+  const allHit = V.sq && !rows.length && (k != null || V.kn) ? all.filter(x => sqOk(x.g ? nz(agTxt(x.g)) : nzOf(x.i, nzText))).length : 0;
+  const hint = allHit ? `<div class="card row2"><span class="f1 m">${arCnt(allHit, 'نتيجة مطابقة', 'نتيجتان مطابقتان', 'نتائج مطابقة', 'نتيجة مطابقة')} في «الكل»</span><button class="btn s sm" onclick="V.kk=null;V.kn=0;render()">البحث في الكل</button></div>`
+    : (!V.sq && V.kn && k != null && !rows.length && nAll > 0) ? `<div class="card row2"><span class="f1 m">يوجد ${arCnt(nAll, 'صنف يحتاج شراء', 'صنفان يحتاجان شراء', 'أصناف تحتاج شراء', 'صنفاً يحتاج شراء')} في الأنواع الأخرى</span><button class="btn s sm" onclick="V.kk=null;render()">عرض الكل</button></div>` : '';
+  const emp = V.sq ? emptyBox('لا توجد نتائج', 'جرّب كلمة أخرى أو نوعاً آخر')
+    : V.kn ? emptyBox(k != null ? 'لا يوجد نقص في «' + k + '» ✓' : 'لا يوجد شيء يحتاج شراء ✓')
+    : all.length ? emptyBox('لا توجد نتائج', 'جرّب كلمة أخرى أو نوعاً آخر')
+    : emptyBox('لا توجد إكسسوارات في هذا القسم بعد', 'اضغط على زر «+» في الأعلى لإضافة أول قطعة');
   const tagsHtml = `<button class="tag ${j == null ? 'on' : ''}" onclick="V.kk=null;render()">الكل</button>`
     + S.tags.kind.map((t, x) => `<button class="tag ${j == x ? 'on' : ''}" onclick="V.kk=${x};render()">${esc(t)}${need[t] ? ` <small>(${need[t]})</small>` : ''}</button>`).join('')
     + `<button class="tag ${V.kn ? 'on' : ''}" onclick="V.kn=!V.kn;render()">يحتاج شراء${nAll ? ' (' + nAll + ')' : ''}</button>`;
@@ -95,7 +112,7 @@ function acView() {
     t: 'الإكسسوارات',
     h: secAdd('acAdd()', 'إكسسوار')
       + secPanel('acc', tagsHtml)
-      + '<div id="slist">' + (rows.length ? pg.items.map(x => x.g ? agCard(x.g) : acCard(x.i)).join('') + pg.more : V.kn ? emptyBox('لا يوجد شيء يحتاج شراء ✓') : all.length ? emptyBox('لا توجد نتائج', 'جرّب كلمة أخرى أو نوعاً آخر') : emptyBox('لا توجد إكسسوارات في هذا القسم بعد', 'اضغط على زر «+» في الأعلى لإضافة أول قطعة')) + '</div>'
+      + '<div id="slist">' + (rows.length ? pg.items.map(x => x.g ? agCard(x.g) : acCard(x.i)).join('') + pg.more : emp + hint) + '</div>'
   };
 }
 function acC(id, d) {
@@ -111,7 +128,7 @@ function acCnt(id) {
   });
 }
 function acS(id, s) { const i = find(id); if (!i) return; commit('تم: ' + ALB[s] + ' — ' + acTitle(i), () => { const was = acSt(i); i.st = s; touch(i, 1); if (s == 'r' && was != 'r') ocBump(i); }); if (s != 'r') acReq(acName(i)); }
-function acNote(id) { const i = find(id); ask('ملاحظة للمشتري', [{ k: 'n', l: 'مثال: بقي 5 حبات', v: i.note || '' }]).then(v => { if (v) upd(() => { i.note = v.n.trim(); i.by = S.me; }); }); }
+function acNote(id) { const i = find(id); if (!i) return; ask('ملاحظة للمشتري', [{ k: 'n', l: 'مثال: بقي 5 حبات', v: i.note || '' }]).then(v => { if (v) upd(() => { i.note = v.n.trim(); i.by = S.me; }); }); }
 function acDel(id) { if (!can('del')) return toast('الحذف للمدير فقط'); const i = find(id); if (i) del('items', id, acName(i)); }
 function acAdd() {
   PR = null; $('sh').innerHTML = `<div class="bar"></div><h3>إضافة إكسسوار</h3><label>ابحث أولاً (مثلاً: micro أو Sandisk)<input oninput="acF(this.value)"></label><div id="pr"></div><button class="btn s" onclick="finish(null)">إلغاء</button>`;
@@ -152,16 +169,21 @@ function acDone(v, r) {
     if (cntChg && v.cnt > 0) reqChk(acName(r), 1);
     return;
   }
-  const d = S.items.find(i => i.sec == 'acc' && i.kind == v.kind && (i.conn || '') == v.conn && (i.tier || '') == v.tier && (i.brand || '') == v.brand && (i.pw || '') == v.pw && (i.name || '') == (v.name || '') && xSig(i) == xSig(v));
+  const d = S.items.find(i => i.sec == 'acc' && i.kind == v.kind && (i.conn || '') == v.conn && (i.tier || '') == v.tier && nz(i.brand) == nz(v.brand) && (i.pw || '') == v.pw && nz(i.name) == nz(v.name) && xSig(i) == xSig(v));
   if (d) return acx('dpb') ? toast('موجود مسبقاً: ' + acName(d)) : void setTimeout(() => acDupAsk(v, r, d, more), 350);
   acAddRec(v, r, more);
 }
 function acAddRec(v, r, more) {
   const o = { id: uid(), sec: 'acc', ...v, st: 'g' }; if (r && r.code) o.code = r.code; touch(o, 1);
   commit('تمت الإضافة', () => S.items.push(o));
-  if (more == 2) setTimeout(() => { sheetOpen(x => acDone(x, PR)); acForm({ kind: v.kind, conn: v.conn, name: v.name, brand: v.brand, tier: v.tier, pw: v.pw, price: v.price, lim: v.lim }); }, 350);
-  else if (more) setTimeout(acAdd, 350);
-  else reqChk(acName(o), 1);
+  const av0 = o.cnt === undefined || o.cnt > 0;
+  if (more == 2) {
+    if (av0) reqChk(acName(o), 1);
+    setTimeout(() => { sheetOpen(x => acDone(x, PR)); acForm({ kind: v.kind, conn: v.conn, name: v.name, brand: v.brand, tier: v.tier, pw: v.pw, price: v.price, lim: v.lim }); }, 350);
+  } else if (more) {
+    if (av0) reqChk(acName(o), 1);
+    setTimeout(acAdd, 350);
+  } else if (av0) reqChk(acName(o), 1);
 }
 function acDupAsk(v, r, d, more) {
   $('sh').innerHTML = `<div class="bar"></div><h3>موجود مسبقاً</h3><p class="m"><b><bdi>${esc(acName(d))}</bdi></b>${d.price ? ' · ' + esc(fmtPr(d.price)) : ''}</p><div class="acts"><button class="btn s" onclick="finish('open')">فتح الموجود</button><button class="btn" onclick="finish('add')">إضافة على أي حال</button></div>`;
@@ -188,6 +210,7 @@ function buyA(id) {
 }
 /* مجموعات الكابلات والشواحن: الحكم على المجموع (فئة + موصل + قدرة) — سطر واحد رشيق + نافذة تفاصيل */
 const gkey = i => [i.kind, i.conn || '', i.tier || '', i.pw || ''].join('|').replace(/\//g, '-');
+const agEnc = id => encodeURIComponent(id).replace(/'/g, '%27');
 const AORD = { r: 0, y: 1, g: 2 }, ALB2 = { g: 'متوفر', y: 'قارب', r: 'نفد' };
 function agList() {
   const m = {}, mk = (id, x) => m[id] = m[id] || { id, kind: x.kind, conn: x.conn || '', tier: x.tier || '', pw: x.pw || '', mem: [] };
@@ -219,25 +242,27 @@ function agSet(d, fn, tch = true, cf = false, lb = 'تم التحديث') {
   });
 }
 function agCard(d) {
-  const e = encodeURIComponent(d.id), cmp = isCmp('acc') && V.v == 'sec';
-  const brs = !cmp && d.mem.length ? d.mem.map(i => (i.brand || 'عام') + (d.mode != 'lv' && typeof i.cnt == 'number' ? ' (' + i.cnt + ')' : '')).join('، ') : '';
+  const e = agEnc(d.id), cmp = isCmp('acc') && V.v == 'sec', showPr = acx('pr') && d.tier;
+  const ttl = showPr ? ([d.kind, d.conn, d.pw].filter(Boolean).join(' · ') || d.title) : d.title;
+  const brs = !cmp && d.mem.length ? d.mem.map(i => ([i.brand, i.name].filter(Boolean).join(' ') || 'عام') + (d.mode != 'lv' && typeof i.cnt == 'number' ? ' (' + i.cnt + ')' : '')).join('، ') : '';
   const sub = [d.tot !== null ? 'المجموع ' + (d.est ? '≈' : '') + d.tot : '', 'الحد ' + d.lim, brs, d.g && d.g.note, acx('sb') && acStale(d.cf) && '⚠ غير مؤكد'].filter(Boolean).join(' · ');
-  return cardH(`<div class="row2" style="flex-wrap:wrap;gap:6px"><span class="dotl" style="background:${DT[d.st]}"></span><div class="cmp-main" onclick="agOpen('${e}')"><b><bdi>${esc(d.title)}</bdi></b>${sub ? `<div class="m">${esc(sub)}</div>` : ''}</div><div class="row2" style="gap:4px">${d.mode == 'cnt' && acx('gp') ? `<button class="btn sm" onclick="agC('${e}',-1)">−</button><span class="cn" onclick="agCnt('${e}')">${d.est ? '≈' : ''}${d.tot}</span><button class="btn sm" onclick="agC('${e}',1)">+</button>` : ['g', 'y', 'r'].map(s => `<button class="tag ${d.st == s ? 'on' : ''}" style="margin:0;padding:4px 8px;font-size:var(--t-xs)" onclick="agLv('${e}','${s}')">${ALB2[s]}</button>`).join('')}</div></div>`, '', 'cmp');
+  return cardH(`<div class="row2" style="flex-wrap:wrap;gap:6px"><span class="dotl" style="background:${DT[d.st]}"></span><div class="cmp-main" onclick="agOpen('${e}')"><b><bdi>${esc(ttl)}</bdi></b>${sub ? `<div class="m">${esc(sub)}</div>` : ''}</div>${showPr ? prBadge(d.tier) : ''}<div class="row2" style="gap:4px">${d.mode == 'cnt' && acx('gp') ? `<button class="btn sm" onclick="agC('${e}',-1)">−</button><span class="cn" onclick="agCnt('${e}')">${d.est ? '≈' : ''}${d.tot}</span><button class="btn sm" onclick="agC('${e}',1)">+</button>` : ['g', 'y', 'r'].map(s => `<button class="tag ${d.st == s ? 'on' : ''}" style="margin:0;padding:4px 8px;font-size:var(--t-xs)" onclick="agLv('${e}','${s}')">${ALB2[s]}</button>`).join('')}</div></div>`, colOf({ sec: 'acc' }), 'cmp');
 }
-const agGo = (f, e) => { finish(null); setTimeout(() => window[f](e), 380); };
+const agGo = (f, e) => acNavSub(f, e);
 function agOpen(e) {
   const d = agD(e); if (!d) return;
-  $('sh').innerHTML = `<div class="bar"></div><div class="row2"><h3>${esc(d.title)}</h3><span class="dotl" style="background:${DT[d.st]}"></span><span class="m">${ALB2[d.st]}</span></div>`
+  const enc = agEnc(d.id);
+  $('sh').innerHTML = `<div class="bar"></div><div class="row2"><h3>${esc(d.title)}</h3>${acx('pr') && d.tier ? prBadge(d.tier) : ''}<span class="dotl" style="background:${DT[d.st]}"></span><span class="m">${ALB2[d.st]}</span></div>`
     + `<p class="m" style="margin:2px 0 8px">${d.tot !== null ? 'المجموع ' + (d.est ? '≈' : '') + d.tot + ' · ' : ''}«قارب النفاد» عند ${d.lim} فأقل${d.cf ? ' · آخر تأكيد ' + agoTxt(d.cf) : ''}${ocTxt(d.g) ? ' · ' + ocTxt(d.g) : ''}</p>`
     + (d.g && d.g.note ? `<div class="m" style="margin:4px 0">ملاحظة: ${esc(d.g.note)}</div>` : '')
-    + `<div class="row2" style="margin:8px 0">${['g', 'y', 'r'].map(s => `<button class="tag ${d.st == s ? 'on' : ''}" style="flex:1;margin:0;min-height:42px" onclick="agLv('${e}','${s}');agOpen('${e}')">${ALB2[s]}</button>`).join('')}</div>`
-    + (d.mem.length ? `<label>الماركات المسجلة في هذه المجموعة (اضغط للتعديل)</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${d.mem.map(i => `<button class="tag" style="margin:0" onclick="agGo('acEd','${i.id}')">${esc(i.brand || 'بدون ماركة')}${d.mode != 'lv' && typeof i.cnt == 'number' ? ' · ' + i.cnt : ''}</button>`).join('')}</div>` : '')
+    + `<div class="row2" style="margin:8px 0">${['g', 'y', 'r'].map(s => `<button class="tag ${d.st == s ? 'on' : ''}" style="flex:1;margin:0;min-height:42px" onclick="agLv('${enc}','${s}');agOpen('${enc}')">${ALB2[s]}</button>`).join('')}</div>`
+    + (d.mem.length ? `<label>الماركات المسجلة في هذه المجموعة (اضغط للتعديل)</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${d.mem.map(i => `<button class="tag" style="margin:0" onclick="agGo('acEd','${i.id}')">${esc([i.brand, i.name, fxIn(i)].filter(Boolean).join(' ') || 'بدون ماركة')}${d.mode != 'lv' && typeof i.cnt == 'number' ? ' · ' + i.cnt : ''}</button>`).join('')}</div>` : '')
     + `<div class="cs-acts">`
-    + `<button class="btn s" onclick="agGo('agCnt','${e}')">تحديد المجموع</button>`
-    + `<button class="btn s" onclick="agGo('agNote','${e}')">ملاحظة للمعلم</button>`
-    + `<button class="btn s" onclick="agGo('agLimEd','${e}')">تعديل الحد</button>`
-    + `<button class="btn s" onclick="agGo('agAddB','${e}')">+ إضافة ماركة</button>`
-    + (can('del') ? `<button class="btn s del" onclick="agGo('agDel','${e}')">حذف المجموعة</button>` : '')
+    + `<button class="btn s" onclick="agGo('agCnt','${enc}')">تحديد المجموع</button>`
+    + `<button class="btn s" onclick="agGo('agNote','${enc}')">ملاحظة للمعلم</button>`
+    + `<button class="btn s" onclick="agGo('agLimEd','${enc}')">تعديل الحد</button>`
+    + `<button class="btn s" onclick="agGo('agAddB','${enc}')">+ إضافة ماركة</button>`
+    + (can('del') ? `<button class="btn s del" onclick="agGo('agDel','${enc}')">حذف المجموعة</button>` : '')
     + `</div><div class="acts"><button class="btn" onclick="finish(null)">تم</button></div>`;
   if (!SH) sheetOpen(acFlush);
 }
@@ -281,7 +306,7 @@ function agBuy(e) {
   AGB = { e, lv: '' };
   const M = d.mode == 'lv' ? [] : d.mem.filter(i => typeof i.cnt == 'number');
   const curTxt = d.tot !== null ? `المجموع الحالي: ${d.est ? '≈' : ''}${d.tot}` : `الحالة الحالية: ${ALB2[d.st]}`;
-  const mRows = M.map(m => `<div class="buy-row"><div class="buy-info"><b>${esc(m.brand || 'عام')}</b><small class="m">المتوفر: ${m.cnt}</small></div><input type="tel" inputmode="numeric" class="buy-inp" data-mid="${m.id}" placeholder="0" oninput="agBuyIn('m')"></div>`).join('');
+  const mRows = M.map(m => `<div class="buy-row"><div class="buy-info"><b>${esc([m.brand, m.name].filter(Boolean).join(' ') || 'عام')}</b><small class="m">المتوفر: ${m.cnt}</small></div><input type="tel" inputmode="numeric" class="buy-inp" data-mid="${m.id}" placeholder="0" oninput="agBuyIn('m')"></div>`).join('');
   $('sh').innerHTML = `<div class="bar"></div><h3>وصول: ${esc(d.title)}</h3>`
     + `<p class="m">${esc(curTxt)} · الحد «قارب» عند ${d.lim} فأقل.</p>`
     + (mRows ? `<label>الكمية التي وصلت حسب الماركة</label>${mRows}` : '')
@@ -294,7 +319,10 @@ function agBuy(e) {
     if (v.adds.length) {
       commit('تم تسجيل وصول ' + d2.title, () => {
         const parts = [];
-        v.adds.forEach(({ mid, n }) => { const it = find(mid); if (it) { it.cnt += n; touch(it, 1); parts.push((it.brand || 'عام') + ' +' + n); } });
+        if (d2.g && typeof d2.g.cnt == 'number' && typeof d2.g.base != 'number') {
+          d2.g.cnt = d2.tot; d2.g.base = d2.mt; d2.g.at = Date.now(); d2.g.cf = d2.g.at;
+        }
+        v.adds.forEach(({ mid, n }) => { const it = find(mid); if (it) { it.cnt += n; touch(it, 1); parts.push(([it.brand, it.name].filter(Boolean).join(' ') || 'عام') + ' +' + n); } });
         if (typeof rcLogIn == 'function' && parts.length) rcLogIn('ag', e, e, d2.title, parts.join('، '));
       });
     } else if (v.genN > 0) {
@@ -322,7 +350,7 @@ function agCnt(e) {
   ask('المجموع التقريبي — ' + d.title, [{ k: 'n', l: 'العدد تقريباً', t: 'tel', v: d.tot ?? '' }]).then(v => {
     if (v && v.n.trim() !== '') {
       const d2 = agD(e) || d, n = ci(v.n);
-      agSet(d2, g => { g.cnt = n; g.base = d2.mt; delete g.lv; }, true, true);
+      agSet(d2, g => { if (n == 0 && d2.st != 'r') ocBump(g); g.cnt = n; g.base = d2.mt; delete g.lv; }, true, true);
       if (n > 0) reqChk(d2.title, 1);
     }
   });
@@ -345,10 +373,14 @@ function agDel(e) {
   sure(msg, 'حذف').then(y => {
     if (!y) return;
     commit('تم حذف المجموعة', () => {
+      const gRec = S.ag.find(x => x.id == d.id);
+      const obj = gRec ? JSON.parse(JSON.stringify(gRec)) : { id: d.id, kind: d.kind, conn: d.conn, tier: d.tier, pw: d.pw, _stub: 1 };
+      if (d.mem.length) obj._it = d.mem.map(m => JSON.parse(JSON.stringify(m)));
+      S.trash.push({ id: uid(), coll: 'ag', obj, label: 'مجموعة: ' + d.title, t: Date.now(), by: S.me || '' });
+      if (typeof logAct == 'function') logAct('حذف', 'مجموعة إكسسوار: ' + d.title + (d.mem.length ? ' (' + d.mem.length + ' عناصر)' : ''));
       S.ag = S.ag.filter(x => x.id != d.id);
       if (d.mem.length) {
         const ids = new Set(d.mem.map(m => m.id));
-        d.mem.forEach(m => S.trash.push({ id: uid(), coll: 'items', obj: m, label: acName(m), t: Date.now() }));
         S.items = S.items.filter(i => !ids.has(i.id));
       }
     });
