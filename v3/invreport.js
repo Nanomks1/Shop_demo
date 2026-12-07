@@ -3,7 +3,14 @@
    يُحمَّل بعد invacc.js.
    ============================================================ */
 /* ============================ الشراء والتقرير ============================ */
-function qty(t, d, fn) { ask(t, [{ k: 'n', l: 'الكمية التي وصلت', t: 'tel', v: d ?? '' }], 'حفظ الوصول').then(v => { if (v && ci(v.n) > 0) commit('تم تسجيل الوصول', () => fn(ci(v.n))); }); }
+function qty(t, d, fn) {
+  ask(t, [{ k: 'n', l: 'الكمية التي وصلت', t: 'tel', v: d ?? '' }], 'حفظ الوصول').then(v => {
+    if (!v) return;
+    const n = ci(v.n);
+    if (n <= 0) return toast('أدخل كمية أكبر من صفر');
+    commit('تم تسجيل الوصول', () => fn(n));
+  });
+}
 let PHB = { id: '' };
 function phBuyAddRow() {
   const box = $('phb_ex'), it = find(PHB.id); if (!box || !it) return;
@@ -56,7 +63,7 @@ function buyP(id) {
       phStpFix(base);
       if (typeof rcLogIn == 'function' && parts.length) rcLogIn('phones', grp.key, base.id, [grp.brand, grp.name, grp.ram, grp.cap].filter(Boolean).join(' '), parts.join('، '));
     });
-    reqChk(grp.brand + ' ' + grp.name, 1);
+    reqChk(typeof phReqT == 'function' ? phReqT(base) : grp.brand + ' ' + grp.name, 1);
   });
 }
 /* كل سطر: [القسم, النص, الحالة r/y, دالة «تم الشراء»] */
@@ -84,7 +91,7 @@ function invLines(notes = true) {
     L.push(['البوشيط', csNm(i) + body + (notes && i.rem ? ' — باقي: ' + i.rem : '') + (notes && i.need ? ' — خاصنا: ' + i.need : ''), csSt(i), `buyC('${i.id}')`]);
   });
   S.items.filter(i => i.sec == 'acc' && !gkc(i.kind).g && acSt(i) != 'g').forEach(i => L.push(['الإكسسوارات', acName(i) + (typeof i.cnt == 'number' ? ' — العدد ' + i.cnt : '') + (i.note ? ' — ' + i.note : ''), acSt(i), `buyA('${i.id}')`]));
-  agList().filter(d => d.st != 'g').forEach(d => L.push(['الإكسسوارات', d.title + (d.tot !== null ? ' — المجموع ' + (d.est ? '≈' : '') + d.tot : d.st == 'r' ? ' — نفد' : ' — قارب النفاد') + (notes && d.g && d.g.note ? ' — ' + d.g.note : ''), d.st, `agBuy('${encodeURIComponent(d.id)}')`]));
+  agList().filter(d => d.st != 'g').forEach(d => L.push(['الإكسسوارات', d.title + (d.tot !== null ? ' — المجموع ' + (d.est ? '≈' : '') + d.tot : d.st == 'r' ? ' — نفد' : ' — قارب النفاد') + (notes && d.g && d.g.note ? ' — ' + d.g.note : ''), d.st, `agBuy('${agEnc(d.id)}')`]));
   return L;
 }
 /* ============================ البحث الموحّد وعرض القسم ============================ */
