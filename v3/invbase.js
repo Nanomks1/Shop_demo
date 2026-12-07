@@ -28,10 +28,14 @@ const cfTouch = i => {
   i.cfb = S.me;
 };
 /* خيارات الجرد والجولة اليومية القابلة للتعديل من المدير (st_rnd) */
-const JLXD = { ac: 1, ns: 1, nz: 1, kp: 1, all: 'a', so: 'n', hs: [] };
+const JLXD = { ac: 1, ns: 1, nz: 1, kp: 1, all: 'a', so: 'n', hs: [], cfb: 1 };
 const jlx = k => { const o = S.cfg && S.cfg.jrx; return !o || o[k] === undefined ? JLXD[k] : o[k]; };
 const jlSecOn = s => s == 'tp' ? (typeof tpJournOn == 'function' && tpJournOn()) : !((jlx('hs') || []).includes(s));
 const jlAutoCf = () => V.v == 'jl' && !!jlx('ac');
+/* خيارات كاشف الأثمنة الفوري القابلة للتعديل من المدير (st_prc) */
+const JLPD = { on: 1, nz: 0, hs: [] };
+const jlPrc = k => { const o = S.cfg && S.cfg.prc; return !o || o[k] === undefined ? JLPD[k] : o[k]; };
+const jlPrcSecOn = s => !((jlPrc('hs') || []).includes(s));
 const sumv = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 S.fields = S.fields || []; S.gg = S.gg || []; S.ag = S.ag || [];
 /* cl: 2 يعني لكل لون: 0 نفد (أحمر)، 1 أو 2 قارب (برتقالي)، 3 فأكثر متوفر (أخضر) */

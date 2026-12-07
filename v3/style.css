@@ -711,3 +711,13 @@ html[data-nc="1"] input,html[data-nc="1"] textarea,html[data-nc="1"] select,html
 .us-st.pend{color:var(--wn-t);background:var(--wn-bg);border-color:var(--wn-bd)}
 .us-st.in,.us-st.sold{color:var(--ok-t);background:var(--ok-bg);border-color:var(--ok-bd)}
 .us-pick{cursor:pointer;text-align:start;width:100%}
+/* ---- كاشف الأثمنة الفوري ومحاذاة دوائر الجرد ---- */
+.prc-card{border-color:var(--p);background:color-mix(in srgb,var(--ab) 35%,var(--c));padding:10px 12px}
+.prc-hd{margin-bottom:4px}
+.prc-hd b{color:var(--pt);font-size:var(--t-md)}
+.prc-hd .m{font-size:var(--t-xs)}
+.prc-row{padding:7px 0;cursor:pointer}
+.prc-row .rt{font-size:var(--t-sm)}
+.prc-row .cmp-pr{white-space:normal;text-align:end;max-width:45%;line-height:1.3}
+.prc-dot{background:var(--p)}
+.jl-row .cc-sw.s{vertical-align:middle}

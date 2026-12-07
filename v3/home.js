@@ -19,7 +19,7 @@ const scn = k => { if (k == 'usd') { const u = typeof usPendN == 'function' ? us
 const secGo = k => ['tp', 'req', 'usd', 'dbt'].includes(k) ? `go('${k}')` : `go('sec',{k:'${k}'})`;
 /* ---------- البحث الموحّد + بطاقة كاشف الأثمنة الفوري (بدون تكرار) ---------- */
 let SC = '', SQ_T = 0;   // نطاق البحث الحالي + مؤقت تهدئة الكتابة
-const scopeChips = () => [['', 'الكل'], ...srchVis().map(p => [p.k, p.l])].map(([k, l]) => `<button class="tag ${SC == k ? 'on' : ''}" onclick="scSet('${k}')">${l}</button>`).join('');
+const scopeChips = () => [['', 'الكل'], ...srchVis().filter(p => p.k != 'prc' || (typeof jlPrc != 'function' || jlPrc('on'))).map(p => [p.k, p.l])].map(([k, l]) => `<button class="tag ${SC == k ? 'on' : ''}" onclick="scSet('${k}')">${l}</button>`).join('');
 /* مصادر بحث إضافية: الصيانة، طلبات الزبائن، دليل أسعار الإصلاح */
 SRCH.push(
   { k: 'rp', l: 'صيانة', run: (n, Q) => S.rp.filter(r => nzHit(nzOf(r, rpText), Q, n)).sort((x, y) => (y.t0 || 0) - (x.t0 || 0)).slice(0, 20).map(rc) },
@@ -29,6 +29,7 @@ SRCH.push(
 function scSet(k) { SC = k; const b = $('sc'); if (b) b.innerHTML = scopeChips(); sq(Q, 1); }
 function srch(q) {
   const n = nz(q); if (!n) return '';
+  if (SC == 'prc' && typeof jlPrc == 'function' && !jlPrc('on')) SC = '';
   const o = [];
   if (!SC && n.length >= 2 && typeof window.priceLookupHtml == 'function') {
     const topCard = window.priceLookupHtml(q);
@@ -118,7 +119,7 @@ const ST_TOOLS = [
 ];
 const MORE_MAP = { data: 'adm', usr: 'adm', look: 'dev', rep: 'work', shop: 'sec' };
 const moreOk = x => (!x.ao || isAdmin()) && (!x.cn || can(x.cn));
-const AOFN = ['st_users', 'st_sync', 'st_diag', 'st_shop', 'st_rnd', 'st_dbt', 'st_req', 'st_dict', 'st_wa', 'st_bc', 'st_rep', 'st_bk', 'st_snap', 'st_log', 'st_dev'];   // صفحات للمدير فقط (تُخفى من المزيد والبحث عن الموظف)
+const AOFN = ['st_users', 'st_sync', 'st_diag', 'st_shop', 'st_rnd', 'st_prc', 'st_dbt', 'st_req', 'st_dict', 'st_wa', 'st_bc', 'st_rep', 'st_bk', 'st_snap', 'st_log', 'st_dev'];   // صفحات للمدير فقط (تُخفى من المزيد والبحث عن الموظف)
 const moreGrp = x => MG.some(m => m[0] == x.g) ? x.g : (MORE_MAP[x.g] || 'work');
 const moreDesc = x => x.d || (x.fn && x.fn.includes('st_sync') ? 'ربط هاتفين أو أكثر ليتطابقوا في البيانات' : '');
 const STX = [
@@ -127,6 +128,7 @@ const STX = [
   ['اسم المحل والتوقيع', "go('st_shop')", 'العمل اليومي', 'هوية اسم المحل'],
   ['أيام العطلة الأسبوعية (بلا تذكير)', "go('st_shop')", 'العمل اليومي', 'عطلة أحد جمعة تقرير تعبئة'],
   ['قاموس البحث والمترادفات', "go('st_dict')", 'العمل اليومي', 'كلمات دارجة فرنسي إنجليزي عربي'],
+  ['كاشف الأثمنة الفوري (تشغيل وإيقاف والأقسام)', "go('st_prc')", 'العمل اليومي', 'اسعار ملخص اثمنة بحث'],
   ['قوالب رسائل الواتساب', "go('st_wa')", 'العمل اليومي', 'نص رسالة جاهز دين طلب زبون'],
   ['الباركود والألوان (البيع السريع، الصوت، التقاط اللون)', "go('st_bc')", 'العمل اليومي', 'مسح باركود صوت كاميرا لون'],
   ['الجولة اليومية: غير مؤكد بعد (أيام)', "go('st_rnd')", 'العمل اليومي', 'جرد تأكيد مخزون'],
