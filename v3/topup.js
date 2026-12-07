@@ -730,18 +730,19 @@
     });
   };
   VW.st_tpx = () => {
-    const ed = okE();
+    if (!okE()) return { t: 'خيارات التعبئة', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' };
     return {
       t: 'خيارات التعبئة',
-      h: (ed ? '<p class="m">اضغط على الخيار لتشغيله أو إيقافه (ينطبق على كل الأجهزة).</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+      h: '<p class="m">اضغط على الخيار لتشغيله أو إيقافه (ينطبق على كل الأجهزة).</p>'
         + TPXL.map(([k, l]) => swRow(l, `tpxTog('${k}')`, !!tpx(k))).join('')
     };
   };
   VW.st_tp = () => {
+    if (!okE()) return { t: 'حدود وإعدادات التعبئة', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' };
     const c = cf(), od = offDays(), cs = cardsList(), xOn = TPXL.filter(([k]) => tpx(k)).length, ed = okE(), hideCap = tpx('capH') && !ed;
     return {
       t: 'حدود وإعدادات التعبئة',
-      h: (ed ? '<p class="m">يتحكم المدير هنا برأس المال المرجعي، والفئات المتوفرة للبيع، والحدود والتذكيرات دون الحاجة لتعديل الكود.</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+      h: '<p class="m">يتحكم المدير هنا برأس المال المرجعي، والفئات المتوفرة للبيع، والحدود والتذكيرات دون الحاجة لتعديل الكود.</p>'
         + (hideCap ? '' : '<h3>حساب الصندوق ورأس المال</h3>' + row('رأس مال التعبئة المرجعي', "tpLim('cap')", c.cap > 0 ? dm(c.cap) : 'غير محدد'))
         + '<h3>رصيد هاتف التعبئة (موحد للشركات)</h3>'
         + row(LB.bo, "tpLim('bo')", dm(c.bo)) + row(LB.br, "tpLim('br')", dm(c.br))
@@ -756,7 +757,7 @@
         + row(LB.rh, "tpLim('rh')", c.rh + ':00')
         + row('أيام عطلة المحل (بلا تذكير)', "go('st_shop')", od.length ? arCnt(od.length, 'يوم', 'يومان', 'أيام') : 'لا عطلة')
         + row('خيارات التعبئة (تشغيل وإيقاف)', "go('st_tpx')", xOn + ' / ' + TPXL.length)
-        + (ed ? '<div style="margin-top:14px"><button class="btn s" onclick="tpResetCfg()">إرجاع إعدادات التعبئة الافتراضية</button></div>' : '')
+        + '<div style="margin-top:14px"><button class="btn s" onclick="tpResetCfg()">إرجاع إعدادات التعبئة الافتراضية</button></div>'
     };
   };
   /* ---------- الرئيسية والمزيد ---------- */
@@ -770,5 +771,5 @@
     if (hs.includes('tp') || !c.rm || (typeof noRem == 'function' && noRem()) || isOffDay(d) || d.getHours() < c.rh || !tot || phDone() >= tot || S.cfg.tx == d.toDateString()) return '';
     return `<div class="card row2">${I('alert')}<span style="flex:1">لم تُسجَّل أرصدة التعبئة اليوم</span><button class="btn sm" onclick="go('tp')">سجّل الآن</button><button class="btn s sm" aria-label="لا تسجيل اليوم" onclick="tpSkip()">✕</button></div>`;
   });
-  MORE.push({ g: 'sec', o: 55, l: 'التعبئة', d: 'رأس مال التعبئة، الفئات المفعّلة، الحدود، التذكير وخيارات القسم', fn: "go('st_tp')" });
+  MORE.push({ g: 'sec', o: 55, ao: 1, l: 'التعبئة', d: 'رأس مال التعبئة، الفئات المفعّلة، الحدود، التذكير وخيارات القسم', fn: "go('st_tp')" });
 })();

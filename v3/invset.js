@@ -3,11 +3,16 @@
    يُحمَّل بعد barcode.js وقبل repair.js.
    ============================================================ */
 /* ============================ الإعدادات الخاصة بالمخزون ============================ */
-VW.st_fld = () => ({
-  t: 'الحقول في النماذج',
-  h: (can('fields') ? '<p class="m">الأزرق = ظاهر. اضغط لإخفاء الحقل أو إظهاره.</p>' : '<p class="m">التعديل للمدير فقط.</p>')
-    + Object.keys(FLD).map(s => `<h3>${FLDN[s] || s}</h3><div>${FLD[s].filter(([k]) => s != 'acc' || !['conn', 'tier'].includes(k) || hd(s, k)).map(([k, l]) => `<button class="tag ${hd(s, k) ? '' : 'on'}" onclick="fTog('${s}','${k}')">${l}</button>`).join('')}</div>${s == 'acc' ? '<p class="m">الموصل والفئة والواط تُضبط لكل نوع من: الإكسسوارات ← إعداد كل نوع.</p>' : ''}`).join('')
-});
+VW.st_fld = () => {
+  if (!can('fields')) return { t: 'الحقول في النماذج', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الحقول فقط.</p>' };
+  const hs = (typeof meU == 'function' && meU() && meU().hs) || [];
+  const secs = Object.keys(FLD).filter(s => isAdmin() || !hs.includes(s));
+  return {
+    t: 'الحقول في النماذج',
+    h: '<p class="m">الأزرق = ظاهر. اضغط لإخفاء الحقل أو إظهاره.</p>'
+      + (secs.map(s => `<h3>${FLDN[s] || s}</h3><div>${FLD[s].filter(([k]) => s != 'acc' || !['conn', 'tier'].includes(k) || hd(s, k)).map(([k, l]) => `<button class="tag ${hd(s, k) ? '' : 'on'}" onclick="fTog('${s}','${k}')">${l}</button>`).join('')}</div>${s == 'acc' ? '<p class="m">الموصل والفئة والواط تُضبط لكل نوع من: الإكسسوارات ← إعداد كل نوع.</p>' : ''}`).join('') || '<p class="m">لا توجد أقسام متاحة لك.</p>')
+  };
+};
 const tg = (l, g) => [l, "go('st_tg',{g:'" + g + "'})", () => (S.tags[g] || []).length];
 const CATS = {   // ملف الصيانة يضيف CATS.rp
   ph: ['الهواتف', [tg('الماركات', 'brand'), tg('الألوان', 'color'), tg('السعات', 'cap'), tg('RAM', 'ram'), ['حدود الهواتف حسب فئة السعر', "go('st_pt')", () => ptCfg().map(x => x[0].split(' ')[0] + ' ' + x[2]).join(' · ')], ['الحد العام (عند عدم وجود سعر): «قارب النفاد» عند عدد', "limEd('low')", () => lim('low') + ' فأقل'], ['تنبيه الحجز القديم بعد (أيام، 0 = بلا تنبيه)', "limEd('rsd')", () => lim('rsd') ? lim('rsd') + ' يوم' : 'متوقف'], ['ألوان الماركات وحدودها', "go('st_br')"], ['خيارات القسم (تشغيل وإيقاف)', "go('st_phx')", () => PXL.filter(x => phx(x[0])).length + ' / ' + PXL.length]], 'phones'],
@@ -15,15 +20,37 @@ const CATS = {   // ملف الصيانة يضيف CATS.rp
   cs: ['البوشيط', [tg('الألوان', 'color'), ['الحد العام لكل لون: «قارب النفاد» عند', "limEd('cl')", () => lim('cl') + ' فأقل', () => csx('md') != 1], ['الكمية الافتراضية عند الشراء', "limEd('csBuy')", () => lim('csBuy') + ' قطع'], ['حكم حالة الموديل (لكل لون / بالمجموع / الأساسية)', "csxMode()", () => ['لكل لون', 'بمجموع الألوان', 'الأساسية ★'][csx('md')]], ['الحد عند وضع المجموع: «قارب النفاد» عند', "limEd('ctl')", () => lim('ctl') + ' فأقل', () => csx('md') == 1], ['أنواع البوشيط', "go('st_cst')", () => csTypes().length + (csx('ty') ? '' : ' · غير مفعّل')], ['خيارات القسم (تشغيل وإيقاف)', "go('st_csx')", () => CSXL.filter(x => csx(x[0])).length + ' / ' + CSXL.length]], 'case'],
   ac: ['الإكسسوارات', [tg('الأنواع', 'kind'), tg('الموصلات', 'conn'), tg('الفئات السعرية', 'tier'), tg('القدرات (واط)', 'pw'), ['الحد العام للقطع بعدد: «قليل» عند', "limEd('acl')", () => lim('acl') + ' فأقل'], ['الحد العام للمجموعات (كابل/شاحن) عند', "limEd('agl')", () => lim('agl') + ' فأقل'], ['إعداد كل نوع (الخاصيات، العرض، الحد)', "go('st_ak')"], ['خيارات القسم (تشغيل وإيقاف)', "go('st_acx')", () => AXL.filter(x => acx(x[0])).length + ' / ' + AXL.length]], 'acc']
 };
-VW.st_c = () => { const c = CATS[V.c] || CATS.ph; return { t: c[0], h: c[1].filter(x => !x[3] || x[3]()).map(([l, fn, n]) => row(l, fn, n ? n() : '')).join('') + (c[2] ? row('خانات مخصصة لهذا القسم', "go('st_fx',{fs:'" + c[2] + "'})", S.fields.filter(f => f.sec == c[2]).length || '') : '') }; };
+const CATS_SEC = { ph: 'phones', gl: 'glass', cs: 'case', ac: 'acc', rp: 'rp' };
+function invCatRowPerm(fn) {
+  if (/st_tg|st_pt|st_br|st_glb/.test(fn)) return can('tags');
+  if (fn.includes('st_fx')) return can('fields');
+  if (fn.includes('st_ak')) return isAdmin() || can('fields');
+  if (fn.includes("'gd'")) return isAdmin() || can('price');
+  return isAdmin();
+}
+function invCatRows(cKey) {
+  const c = CATS[cKey]; if (!c) return [];
+  const sec = CATS_SEC[cKey], hs = (typeof meU == 'function' && meU() && meU().hs) || [];
+  if (!isAdmin() && sec && hs.includes(sec)) return [];
+  const rows = c[1].filter(x => (!x[3] || x[3]()) && invCatRowPerm(x[1]));
+  if (c[2] && can('fields')) {
+    rows.push(['خانات مخصصة لهذا القسم', "go('st_fx',{fs:'" + c[2] + "'})", () => S.fields.filter(f => f.sec == c[2]).length || '']);
+  }
+  return rows;
+}
+VW.st_c = () => {
+  const k = CATS[V.c] ? V.c : 'ph', c = CATS[k], rows = invCatRows(k);
+  if (!rows.length) return { t: c[0], h: '<p class="m">هذه الصفحة غير متاحة لصلاحياتك الحالية.</p>' };
+  return { t: c[0], h: rows.map(([l, fn, n]) => row(l, fn, n ? n() : '')).join('') };
+};
 MORE.push(
-  { g: 'sec', o: 10, l: 'الهواتف', d: 'الماركات والألوان والسعات وألوان الماركات وحدود النفاد', fn: "go('st_c',{c:'ph'})" },
-  { g: 'sec', o: 20, l: 'الأنتي كاس', d: 'أنواع الزجاج والمستويات والحدود', fn: "go('st_c',{c:'gl'})" },
-  { g: 'sec', o: 30, l: 'البوشيط', d: 'الألوان وحدود النفاد وكمية الشراء الافتراضية', fn: "go('st_c',{c:'cs'})" },
-  { g: 'sec', o: 40, l: 'الإكسسوارات', d: 'الأنواع والموصلات والفئات وحدود كل نوع', fn: "go('st_c',{c:'ac'})" },
-  { g: 'work', o: 91, adv: 1, l: 'تلوين البطاقات', d: 'ألوان خفيفة للتمييز بين الماركات والأقسام', fn: "go('st_col')" },
-  { g: 'work', o: 92, adv: 1, l: 'الحقول في النماذج', d: 'اختر الحقول التي تظهر عند إضافة هاتف أو غيره', fn: "go('st_fld')" },
-  { g: 'work', o: 93, adv: 1, l: 'الخانات المخصصة', d: 'أضف خانة خاصة بك (مثل: الضمان) لأي قسم', fn: "go('st_fx')", n: () => S.fields.length || '' }
+  { g: 'sec', o: 10, l: 'الهواتف', d: 'الماركات والألوان والسعات وألوان الماركات وحدود النفاد', fn: "go('st_c',{c:'ph'})", ok: () => invCatRows('ph').length > 0 },
+  { g: 'sec', o: 20, l: 'الأنتي كاس', d: 'أنواع الزجاج والمستويات والحدود', fn: "go('st_c',{c:'gl'})", ok: () => invCatRows('gl').length > 0 },
+  { g: 'sec', o: 30, l: 'البوشيط', d: 'الألوان وحدود النفاد وكمية الشراء الافتراضية', fn: "go('st_c',{c:'cs'})", ok: () => invCatRows('cs').length > 0 },
+  { g: 'sec', o: 40, l: 'الإكسسوارات', d: 'الأنواع والموصلات والفئات وحدود كل نوع', fn: "go('st_c',{c:'ac'})", ok: () => invCatRows('ac').length > 0 },
+  { g: 'work', o: 91, adv: 1, cn: 'tags', l: 'تلوين البطاقات', d: 'ألوان خفيفة للتمييز بين الماركات والأقسام', fn: "go('st_col')" },
+  { g: 'work', o: 92, adv: 1, cn: 'fields', l: 'الحقول في النماذج', d: 'اختر الحقول التي تظهر عند إضافة هاتف أو غيره', fn: "go('st_fld')" },
+  { g: 'work', o: 93, adv: 1, cn: 'fields', l: 'الخانات المخصصة', d: 'أضف خانة خاصة بك (مثل: الضمان) لأي قسم', fn: "go('st_fx')", n: () => S.fields.length || '' }
 );
 /* حدود الأنتي كاس */
 function glTyEd(j) {
@@ -33,15 +60,15 @@ function glTyEd(j) {
     upd(() => { S.cfg.gtl = S.cfg.gtl || {}; if (n === '') delete S.cfg.gtl[t]; else S.cfg.gtl[t] = ci(n) + 1; });
   });
 }
-VW.st_gl = () => ({ t: 'حدود الأنتي كاس', h: '<p class="m">يُحكم على كل مجموعة موديلات بمجموعها: «قارب النفاد» عند العدد المحدد فأقل. الترتيب: حد المجموعة الخاص (زر «الحد والسعر» داخل بطاقتها) ثم حد نوع الزجاج ثم الحد العام.</p>'
+VW.st_gl = () => !isAdmin() ? { t: 'حدود الأنتي كاس', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' } : ({ t: 'حدود الأنتي كاس', h: '<p class="m">يُحكم على كل مجموعة موديلات بمجموعها: «قارب النفاد» عند العدد المحدد فأقل. الترتيب: حد المجموعة الخاص (زر «الحد والسعر» داخل بطاقتها) ثم حد نوع الزجاج ثم الحد العام.</p>'
   + row('الحد العام لكل الأنواع', "limEd('gmin')", (lim('gmin') - 1) + ' فأقل') + '<h3>حد خاص بنوع زجاج</h3>'
   + S.tags.glass.map((t, j) => { const c = (S.cfg.gtl || {})[t]; return row(t, 'glTyEd(' + j + ')', c != null ? (c - 1) + ' فأقل' : 'العام'); }).join('') });
-VW.st_glb = () => ({ t: 'ماركات الأنتي كاس', h: '<p class="m">الأزرق = تظهر في قائمة الماركات عند إضافة موديل أنتي كاس. اضغط لإخفاء ماركة لا تحتاج زجاجاً (مثل هواتف الأزرار).</p><div>' + S.tags.brand.map((b, j) => `<button class="tag ${glBrHid(b) ? '' : 'on'}" onclick="glbTog(${j})">${esc(b)}</button>`).join('') + '</div>' });
+VW.st_glb = () => !can('tags') ? { t: 'ماركات الأنتي كاس', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' } : ({ t: 'ماركات الأنتي كاس', h: '<p class="m">الأزرق = تظهر في قائمة الماركات عند إضافة موديل أنتي كاس. اضغط لإخفاء ماركة لا تحتاج زجاجاً (مثل هواتف الأزرار).</p><div>' + S.tags.brand.map((b, j) => `<button class="tag ${glBrHid(b) ? '' : 'on'}" onclick="glbTog(${j})">${esc(b)}</button>`).join('') + '</div>' });
 function glbTog(j) {
   if (!can('tags')) return toast('للمدير فقط');
   const b = S.tags.brand[j]; upd(() => { S.cfg.nsb = S.cfg.nsb || {}; if (S.cfg.nsb[b]) delete S.cfg.nsb[b]; else S.cfg.nsb[b] = 1; });
 }
-VW.st_gl2 = () => ({ t: 'مستويات الأنتي كاس', h: '<p class="m">عندما تختار مستوى تقريبياً (غامق / أخضر / فاتح / قليل) بدل عدد دقيق، يحسب التطبيق كل مستوى كعدد القطع الظاهر هنا ليحكم على مجموع المجموعة. غيّرها فقط إن اختلفت تقديراتك.</p>'
+VW.st_gl2 = () => !isAdmin() ? { t: 'مستويات الأنتي كاس', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' } : ({ t: 'مستويات الأنتي كاس', h: '<p class="m">عندما تختار مستوى تقريبياً (غامق / أخضر / فاتح / قليل) بدل عدد دقيق، يحسب التطبيق كل مستوى كعدد القطع الظاهر هنا ليحكم على مجموع المجموعة. غيّرها فقط إن اختلفت تقديراتك.</p>'
   + ['gA', 'gB', 'gC', 'gY'].map(k => row((LM.find(x => x[0] == k) || [, k])[1].replace('أنتي كاس: ', ''), "limEd('" + k + "')", lim(k))).join('') });
 /* الألوان */
 let CE = {};
@@ -66,8 +93,8 @@ function brEd(j) {
   });
 }
 function cmEd(s) { ceOpen({ t: 's', n: SN3[s], m: CM(s), c: SCOL(s), mo: s == 'acc' ? [['s', 'لون واحد للقسم'], ['o', 'بدون']] : [['b', 'حسب الماركة'], ['s', 'لون واحد للقسم'], ['o', 'بدون']] }, v => { if (!v) return; upd(() => { S.cfg.cm = S.cfg.cm || {}; S.cfg.cm[s] = v.m; S.cfg.scol = S.cfg.scol || {}; S.cfg.scol[s] = v.c; }); }); }
-VW.st_col = () => ({ t: 'الألوان', h: '<p class="m">ألوان خفيفة على خلفية البطاقات للتمييز بسرعة.</p>' + ['phones', 'glass', 'case', 'acc'].map(s => { const m = CM(s), c = m == 's' ? SCOL(s) : ''; return `<button class="card row2" onclick="cmEd('${s}')"><b>${SN3[s]}</b><span class="m">${MN[m]}</span>${c ? `<span class="dotl" style="background:${c}"></span>` : ''}</button>`; }).join('') + row('ألوان الماركات وحدودها', "go('st_br')") });
-VW.st_br = () => ({ t: 'ألوان الماركات', h: '<p class="m">اللون + حد «قارب على النفاد» لكل ماركة (اختياري، يتقدم على فئة السعر).</p>' + S.tags.brand.map((b, j) => { const c = BC(b), l = (S.cfg.bl || {})[b]; return `<button class="card row2" onclick="brEd(${j})"><b>${esc(b)}</b><span class="m">${l != null ? 'حد ' + l + ' فأقل' : ''}</span>${c ? `<span class="dotl" style="background:${c}"></span>` : ''}</button>`; }).join('') });
+VW.st_col = () => !can('tags') ? { t: 'الألوان', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' } : ({ t: 'الألوان', h: '<p class="m">ألوان خفيفة على خلفية البطاقات للتمييز بسرعة.</p>' + ['phones', 'glass', 'case', 'acc'].map(s => { const m = CM(s), c = m == 's' ? SCOL(s) : ''; return `<button class="card row2" onclick="cmEd('${s}')"><b>${SN3[s]}</b><span class="m">${MN[m]}</span>${c ? `<span class="dotl" style="background:${c}"></span>` : ''}</button>`; }).join('') + row('ألوان الماركات وحدودها', "go('st_br')") });
+VW.st_br = () => !can('tags') ? { t: 'ألوان الماركات', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' } : ({ t: 'ألوان الماركات', h: '<p class="m">اللون + حد «قارب على النفاد» لكل ماركة (اختياري، يتقدم على فئة السعر).</p>' + S.tags.brand.map((b, j) => { const c = BC(b), l = (S.cfg.bl || {})[b]; return `<button class="card row2" onclick="brEd(${j})"><b>${esc(b)}</b><span class="m">${l != null ? 'حد ' + l + ' فأقل' : ''}</span>${c ? `<span class="dotl" style="background:${c}"></span>` : ''}</button>`; }).join('') });
 /* اختيار لون الدائرة المخصّص لأي لون في وسم الألوان */
 function colHexEd(i) {
   if (!can('tags')) return toast('للمدير فقط');
@@ -115,26 +142,38 @@ function akLim(j, w) {
   });
 }
 VW.st_akk = () => {
+  if (!isAdmin() && !can('fields')) return { t: 'إعداد النوع', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الحقول فقط.</p>' };
   const j = V.kj ?? 0, k = S.tags.kind[j]; if (k == null) return VW.st_ak();
-  const c = kc(k), g = gkc(k), P = akProps(k), t = (key, l, on) => `<button class="tag ${on ? 'on' : ''}" onclick="akTog(${j},'${key}')">${l}</button>`;
+  const c = kc(k), g = gkc(k), P = akProps(k), adm = isAdmin(), t = (key, l, on) => `<button class="tag ${on ? 'on' : ''}" onclick="akTog(${j},'${key}')">${l}</button>`;
   return {
     t: k,
-    h: '<h3>ما يظهر عند إضافة هذا النوع</h3><div>' + t('conn', 'الموصل', c.conn) + t('tier', 'الفئة (السعر)', c.tier) + t('w', 'القدرة (واط)', g.w) + '</div>'
+    h: (adm ? '<h3>ما يظهر عند إضافة هذا النوع</h3><div>' + t('conn', 'الموصل', c.conn) + t('tier', 'الفئة (السعر)', c.tier) + t('w', 'القدرة (واط)', g.w) + '</div>' : '')
       + '<h3>خاصيات إضافية</h3><p class="m">مثل السعة (GB أو mAh) أو الطول. تظهر عند الإضافة، وتدخل في اسم القطعة والبحث وتمنع اعتبار قطعتين مختلفتين مكررتين.</p>'
       + P.map(f => row(f.name, `feEd('${f.id}')`, (f.unit ? f.unit + ' · ' : '') + f.opts.length + ' خيار')).join('')
       + `<button class="btn s" onclick="feEd(null,${j})">+ خاصية جديدة</button>`
-      + '<h3>طريقة العرض</h3><div>' + t('g', 'مجموعات حسب الفئة', g.g) + '</div><p class="m">للكابلات والشواحن: يُحكم على المجموع بدل كل قطعة.</p>'
-      + '<h3>الحد</h3>' + (g.g ? row('«قارب النفاد» عند مجموع المجموعة', `akLim(${j},'g')`, (g.lim ?? lim('agl')) + ' فأقل') : row('«قليل» لكل قطعة من هذا النوع عند', `akLim(${j},'p')`, (c.lim ?? lim('acl')) + ' فأقل'))
+      + (adm ? '<h3>طريقة العرض</h3><div>' + t('g', 'مجموعات حسب الفئة', g.g) + '</div><p class="m">للكابلات والشواحن: يُحكم على المجموع بدل كل قطعة.</p>'
+        + '<h3>الحد</h3>' + (g.g ? row('«قارب النفاد» عند مجموع المجموعة', `akLim(${j},'g')`, (g.lim ?? lim('agl')) + ' فأقل') : row('«قليل» لكل قطعة من هذا النوع عند', `akLim(${j},'p')`, (c.lim ?? lim('acl')) + ' فأقل')) : '')
   };
 };
-VW.st_ak = () => ({
-  t: 'إعداد أنواع الإكسسوارات',
-  h: '<p class="m">اضغط على نوع لضبط ما يظهر عند إضافته، وخاصياته (كالسعة)، وطريقة عرضه، وحده.</p>' + (can('tags') ? '<button class="btn" onclick="tgAdd(\'kind\')">+ نوع جديد</button>' : '')
-    + S.tags.kind.map((k, j) => { const c = kc(k), g = gkc(k); return row(k, "go('st_akk',{kj:" + j + "})", [g.g && 'مجموعات', c.conn && 'موصل', c.tier && 'فئة', g.w && 'واط', ...akProps(k).map(f => f.name)].filter(Boolean).join(' · ')); }).join('')
-});
+VW.st_ak = () => {
+  if (!isAdmin() && !can('fields') && !can('tags')) return { t: 'إعداد أنواع الإكسسوارات', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' };
+  const canSub = isAdmin() || can('fields');
+  return {
+    t: 'إعداد أنواع الإكسسوارات',
+    h: `<p class="m">${canSub ? 'اضغط على نوع لضبط ما يظهر عند إضافته، وخاصياته (كالسعة)، وطريقة عرضه، وحده.' : 'الأنواع المسجلة (يمكنك إضافة نوع جديد).'}</p>` + (can('tags') ? '<button class="btn" onclick="tgAdd(\'kind\')">+ نوع جديد</button>' : '')
+      + S.tags.kind.map((k, j) => {
+        const c = kc(k), g = gkc(k), sub = [g.g && 'مجموعات', c.conn && 'موصل', c.tier && 'فئة', g.w && 'واط', ...akProps(k).map(f => f.name)].filter(Boolean).join(' · ');
+        return canSub ? row(k, "go('st_akk',{kj:" + j + "})", sub) : `<div class="card row2"><b>${esc(k)}</b>${sub ? `<span class="m">${esc(sub)}</span>` : ''}</div>`;
+      }).join('')
+  };
+};
 /* إدارة الخانات المخصصة */
 let FE = {};
-VW.st_fx = () => ({ t: 'الخانات المخصصة', h: '<p class="m">خانة إضافية بخيارات تظهر في نموذج القسم وعلى البطاقة وتدخل في البحث.</p>' + (can('fields') ? '<button class="btn" onclick="feEd(null)">+ إضافة خانة</button>' : '') + Object.keys(SECN).filter(s => !V.fs || V.fs == s).map(s => `<h3>${SECN[s]}</h3>` + (S.fields.filter(f => f.sec == s).map(f => `<button class="card row2" onclick="feEd('${f.id}')"><b style="flex:1">${esc(f.name)}</b><span class="m">${f.kinds && f.kinds.length ? esc(f.kinds.join('، ')) : 'الكل'} · ${f.multi ? 'عدة قيم' : 'قيمة'} · ${f.opts.length}</span></button>`).join('') || '<p class="m">لا شيء</p>')).join('') });
+VW.st_fx = () => {
+  if (!can('fields')) return { t: 'الخانات المخصصة', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الحقول فقط.</p>' };
+  const hs = (typeof meU == 'function' && meU() && meU().hs) || [];
+  return { t: 'الخانات المخصصة', h: '<p class="m">خانة إضافية بخيارات تظهر في نموذج القسم وعلى البطاقة وتدخل في البحث.</p><button class="btn" onclick="feEd(null)">+ إضافة خانة</button>' + Object.keys(SECN).filter(s => (!V.fs || V.fs == s) && (isAdmin() || !hs.includes(s))).map(s => `<h3>${SECN[s]}</h3>` + (S.fields.filter(f => f.sec == s).map(f => `<button class="card row2" onclick="feEd('${f.id}')"><b style="flex:1">${esc(f.name)}</b><span class="m">${f.kinds && f.kinds.length ? esc(f.kinds.join('، ')) : 'الكل'} · ${f.multi ? 'عدة قيم' : 'قيمة'} · ${f.opts.length}</span></button>`).join('') || '<p class="m">لا شيء</p>')).join('') };
+};
 function feR() {
   if ($('fen')) { FE.name = $('fen').value; FE.opts = $('feo').value; FE.unit = $('feu').value; }
   const kl = FE.sec == 'phones' ? S.tags.brand : FE.sec == 'acc' ? S.tags.kind : null;
@@ -344,14 +383,15 @@ window.tgDel = (g, i) => {
 };
 VW.st_tg = () => {
   const g = V.g, ed = can('tags'), isCol = g == 'color';
+  if (!ed) return { t: TG[g] || 'الوسوم', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' };
   return {
     t: TG[g],
-    h: (ed ? `<p class="m">اضغط على الاسم لتعديله في كل القطع، أو × لحذفه/دمجه.${isCol ? ' واضغط الدائرة الملوّنة لتخصيص لونها في البطاقات.' : ''}</p>` : '<p class="m">التعديل للمدير فقط.</p>')
+    h: `<p class="m">اضغط على الاسم لتعديله في كل القطع، أو × لحذفه/دمجه.${isCol ? ' واضغط الدائرة الملوّنة لتخصيص لونها في البطاقات.' : ''}</p>`
       + `<div>${(S.tags[g] || []).map((t, i) => {
         const c = tgCount(g, t);
-        const dot = isCol ? `<button type="button" class="tg-dot" style="background:${csBg(t)}" ${ed ? `onclick="colHexEd(${i})"` : 'disabled'} aria-label="تخصيص لون الدائرة لـ ${esc(t)}" title="لون الدائرة"></button>` : '';
-        return `<span class="tag">${dot}${ed ? `<button type="button" class="tg-ren" onclick="tgRen('${g}',${i})">${esc(t)}</button>` : esc(t)}${c ? `<small class="m tg-cnt">(${c})</small>` : ''}${ed ? `<button type="button" class="tg-x" aria-label="حذف وسم ${esc(t)}" onclick="tgDel('${g}',${i})">×</button>` : ''}</span>`;
+        const dot = isCol ? `<button type="button" class="tg-dot" style="background:${csBg(t)}" onclick="colHexEd(${i})" aria-label="تخصيص لون الدائرة لـ ${esc(t)}" title="لون الدائرة"></button>` : '';
+        return `<span class="tag">${dot}<button type="button" class="tg-ren" onclick="tgRen('${g}',${i})">${esc(t)}</button>${c ? `<small class="m tg-cnt">(${c})</small>` : ''}<button type="button" class="tg-x" aria-label="حذف وسم ${esc(t)}" onclick="tgDel('${g}',${i})">×</button></span>`;
       }).join('')}</div>`
-      + (ed ? `<button class="btn" onclick="tgAdd('${g}')">+ إضافة</button>` : '')
+      + `<button class="btn" onclick="tgAdd('${g}')">+ إضافة</button>`
   };
 };

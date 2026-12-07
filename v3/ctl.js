@@ -1,6 +1,6 @@
 /* ============================================================
-   ctl.js — تحكم المدير: سجل النشاط، صلاحيات لكل موظف، الوضع المبسّط،
-   إخفاء وترتيب الأقسام، أجهزة المحل، رسالة المعلم.
+   ctl.js — تحكم المدير: سجل النشاط، صلاحيات لكل موظف، إعدادات التقرير للموظف،
+   الوضع المبسّط، إخفاء وترتيب الأقسام، أجهزة المحل، رسالة المعلم.
    يُحمَّل بعد adminset.js وقبل app.js.
    ============================================================ */
 const meU = () => S.users.find(u => u.name == S.me) || null;
@@ -86,7 +86,7 @@ VW.st_log = () => {
   const A = S.log || [], users = [...new Set(A.map(x => x.by).filter(Boolean))];
   if (CTL_LU && !users.includes(CTL_LU)) CTL_LU = '';
   const uTags = users.length > 1
-    ? `<div class="sec-tags" style="margin-bottom:8px"><button class="tag ${!CTL_LU ? 'on' : ''}" onclick="CTL_LU='';CTL_LL=80;render()">الكل (${A.length})</button>${users.map(u => `<button class="tag ${CTL_LU == u ? 'on' : ''}" onclick="CTL_LU=${esc(JSON.stringify(u))};CTL_LL=80;render()">${esc(u)}</button>`).join('')}</div>`
+    ? `<div class="sec-tags log-tags"><button class="tag ${!CTL_LU ? 'on' : ''}" onclick="CTL_LU='';CTL_LL=80;render()">الكل (${A.length})</button>${users.map(u => `<button class="tag ${CTL_LU == u ? 'on' : ''}" onclick="CTL_LU=${esc(JSON.stringify(u))};CTL_LL=80;render()">${esc(u)}</button>`).join('')}</div>`
     : '';
   return {
     t: 'سجل النشاط',
@@ -96,8 +96,74 @@ VW.st_log = () => {
       + `<div id="ctl_lgl">${ctlLogHtml()}</div>`
   };
 };
-/* ---------- صلاحيات لكل مستخدم + وضع مبسّط + إخفاء أقسام ---------- */
+/* ---------- صلاحيات لكل مستخدم + وضع مبسّط + إخفاء أقسام + إعدادات التقرير ---------- */
 const HKEYS = () => [...SECS.map(s => [s[0], s[1]]), ['rp', 'تبويب الصيانة'], ['rep', 'تبويب التقرير']];
+function uRcHtml(i, u) {
+  if (u.admin || typeof RC_U_META == 'undefined') return '';
+  const ur = u.rc || {}, hs0 = u.hs || [], glHs = (S.cfg.rc && Array.isArray(S.cfg.rc.hs)) ? S.cfg.rc.hs : [];
+  const rcN = (ur.hs ? ur.hs.length : 0) + Object.keys(ur).filter(k => k != 'hs').length;
+  const secsH = RC_U_META.secs.map(([k, l]) => {
+    const sk = RC_U_META.hsMap[k] || k, hidU = hs0.includes(sk), hidG = glHs.includes(k);
+    const on = !hidU && !hidG && !((ur.hs || []).includes(k));
+    const sub = hidU ? 'القسم مخفي عنه في «إخفاء أقسام عنه» أعلاه' : hidG ? 'مخفي من إعدادات التقرير العام' : '';
+    return swRow(l, `uRcSec(${i},'${k}')`, on, sub);
+  }).join('');
+  const optsH = RC_U_META.opts.map(([k, l, dep]) => {
+    const v = ur[k], defTxt = RC_U_META.gDef(k) ? 'ظاهر' : 'مخفي';
+    const depRk = dep == 'tp' ? 'topup' : dep;
+    const depOff = dep && (hs0.includes(dep) || ((dep == 'phones' || dep == 'tp') && (glHs.includes(depRk) || (ur.hs || []).includes(depRk))));
+    const sub = 'العام: ' + defTxt + (depOff ? ' · القسم التابع له مخفي' : '');
+    return `<div class="card row2"><div class="f1"><b>${esc(l)}</b><div class="m">${esc(sub)}</div></div><button class="btn s sm" onclick="uRcKey(${i},'${k}','opt')">${v === 1 ? 'ظاهر له' : v === 0 ? 'مخفي عنه' : 'حسب العام'}</button></div>`;
+  }).join('');
+  const actsH = RC_U_META.acts.map(([k, l]) => {
+    const v = ur[k], g = RC_U_META.gDef(k) || 'e';
+    const defTxt = g == 'e' ? 'الجميع' : g == 'o' ? 'مخفي' : 'المدير فقط';
+    return `<div class="card row2"><div class="f1"><b>${esc(l)}</b><div class="m">العام: ${esc(defTxt)}</div></div><button class="btn s sm" onclick="uRcKey(${i},'${k}','act')">${v === 1 ? 'مسموح له' : v === 0 ? 'ممنوع عليه' : 'حسب العام'}</button></div>`;
+  }).join('');
+  return `<details class="card det-gap"><summary><b>إعدادات التقرير لهذا الموظف</b>${rcN ? `<span class="m">(${rcN} تخصيص)</span>` : '<span class="m">(حسب العام)</span>'}</summary><div class="det-body">`
+    + (hs0.includes('rep') ? '<p class="rs">تنبيه: تبويب التقرير مخفي حالياً عن هذا الموظف في «إخفاء أقسام عنه» أعلاه.</p>' : '')
+    + '<p class="m">«حسب العام» يتبع إعداد التقرير العام. التخصيص هنا يغلب الإعداد العام لهذا الموظف فقط.</p>'
+    + '<h3>الأقسام الظاهرة له في التقرير</h3>' + secsH
+    + '<h3>عناصر التقرير ومحتواه</h3>' + optsH
+    + '<h3>أزرار وإجراءات التقرير</h3>' + actsH
+    + (rcN ? `<button class="btn s" onclick="uRcReset(${i})">إرجاع إعدادات التقرير لهذا الموظف للوضع العام</button>` : '')
+    + '</div></details>';
+}
+function uRcSec(i, k) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const u = S.users[i]; if (!u || u.admin || typeof RC_U_META == 'undefined') return;
+  const sk = RC_U_META.hsMap[k] || k;
+  if ((u.hs || []).includes(sk)) return toast('هذا القسم مخفي عن الموظف من «إخفاء أقسام عنه» أعلاه');
+  if (S.cfg.rc && Array.isArray(S.cfg.rc.hs) && S.cfg.rc.hs.includes(k)) return toast('هذا القسم مخفي من إعدادات التقرير العام');
+  const lbl = (RC_U_META.secs.find(x => x[0] == k) || [, k])[1];
+  upd(() => {
+    u.rc = { ...(u.rc || {}) };
+    const a = Array.isArray(u.rc.hs) ? u.rc.hs.slice() : [], j = a.indexOf(k);
+    if (j < 0) a.push(k); else a.splice(j, 1);
+    if (a.length) u.rc.hs = a; else delete u.rc.hs;
+    if (!Object.keys(u.rc).length) delete u.rc;
+    logAct('تقرير الموظف', u.name + ': قسم ' + lbl + (j < 0 ? ' ← مخفي' : ' ← ظاهر'));
+  });
+}
+function uRcKey(i, k, kind) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const u = S.users[i]; if (!u || u.admin || typeof RC_U_META == 'undefined') return;
+  const cur = (u.rc || {})[k], nx = cur === undefined ? 1 : cur == 1 ? 0 : undefined;
+  const meta = (kind == 'act' ? RC_U_META.acts : RC_U_META.opts).find(x => x[0] == k);
+  const lbl = (meta && meta[1]) || k;
+  const stTxt = nx === 1 ? (kind == 'act' ? 'مسموح' : 'ظاهر') : nx === 0 ? (kind == 'act' ? 'ممنوع' : 'مخفي') : 'حسب العام';
+  upd(() => {
+    u.rc = { ...(u.rc || {}) };
+    if (nx === undefined) delete u.rc[k]; else u.rc[k] = nx;
+    if (!Object.keys(u.rc).length) delete u.rc;
+    logAct('تقرير الموظف', u.name + ': ' + lbl + ' ← ' + stTxt);
+  });
+}
+function uRcReset(i) {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const u = S.users[i]; if (!u || !u.rc) return;
+  upd(() => { delete u.rc; logAct('تقرير الموظف', u.name + ': إرجاع للوضع العام'); });
+}
 VW.st_uacc = () => {
   const i = +V.i, u = S.users[i];
   if (!isAdmin() || !u) return { t: 'صلاحيات المستخدم', h: '<p class="m">للمدير فقط.</p>' };
@@ -108,6 +174,7 @@ VW.st_uacc = () => {
       + (u.admin ? '' : Object.keys(PL).map(k => `<div class="card row2"><div class="f1"><b>${PL[k]}</b><div class="m">العام: ${S.perm[k] == 'e' ? 'الجميع' : 'المدير فقط'}</div></div><button class="btn s sm" onclick="uPm(${i},'${k}')">${pm[k] == 1 ? 'مسموح له' : pm[k] === 0 ? 'ممنوع عليه' : 'حسب العام'}</button></div>`).join(''))
       + `<h3>الوضع المبسّط</h3><div class="card row2"><div class="f1"><b>رئيسية وتقرير وبحث فقط</b><div class="m">يخفي بقية التبويبات والأقسام عن هذا المستخدم (تبسيط للعرض وليس حماية).</div></div><button class="btn s sm" onclick="uLite(${i})">${u.lite ? 'مفعّل' : 'متوقف'}</button></div>`
       + `<h3>إخفاء أقسام عنه</h3><div class="rp-chip-box">${HKEYS().map(([k, n]) => `<button type="button" class="tag ${hs0.includes(k) ? 'on' : ''}" onclick="uHs(${i},'${k}')">${n}</button>`).join('')}</div><p class="m">الأقسام المضاءة مخفية عنه في الرئيسية والبحث والتبويبات.</p>`
+      + uRcHtml(i, u)
   };
 };
 function uPm(i, k) {
@@ -130,27 +197,33 @@ function navList() {
   if (u.lite) L = L.filter(n => n[0] == 'home' || n[0] == 'rep' || (n[0] == 'st' && isAdmin()));
   return L;
 }
-/* أقسام الرئيسية: المخفي من المدير لا يظهر، والمخفي والترتيب الشخصي لهذا الجهاز */
+/* أقسام الرئيسية: المخفي من المدير لا يظهر، والترتيب الشخصي لهذا الجهاز، وإخفاء الأقسام للمدير فقط */
 const hmLay = () => (S.cfg.hm || {})[S.me] || {};
+const hmHid = () => isAdmin() ? (hmLay().h || []) : [];
 function hmOrder() {
   const a = (meU() || {}).hs || [], o = hmLay().o || [];
   const ix = k => { const p = o.indexOf(k); return p < 0 ? 100 + SECS.findIndex(s => s[0] == k) : p; };
   return SECS.map(s => s[0]).filter(k => !a.includes(k)).sort((x, y) => ix(x) - ix(y));
 }
-const secsVis = () => { const h = hmLay().h || []; return hmOrder().filter(k => !h.includes(k)).map(k => SECS.find(s => s[0] == k)); };
+const secsVis = () => { const h = hmHid(); return hmOrder().filter(k => !h.includes(k)).map(k => SECS.find(s => s[0] == k)); };
 const SRCHK = { usd: 'used', dbt: 'debt' };
-function srchVis() { const a = [...((meU() || {}).hs || []), ...(hmLay().h || [])].map(k => SRCHK[k] || k); return SRCH.filter(p => !a.includes(p.k)); }
+function srchVis() {
+  const a = [...((meU() || {}).hs || []), ...hmHid()].map(k => SRCHK[k] || k);
+  if (a.includes('rp')) a.push('gd');
+  if (['phones', 'glass', 'case', 'acc', 'gd'].every(k => a.includes(k))) a.push('prc');
+  return SRCH.filter(p => !a.includes(p.k));
+}
 function hmSet(p) { upd(() => { S.cfg.hm = { ...(S.cfg.hm || {}) }; S.cfg.hm[S.me] = { ...(S.cfg.hm[S.me] || {}), ...p }; }); }
 function hmMove(k, d) { const o = hmOrder(), i = o.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; hmSet({ o }); }
-function hmTog(k) { const h = (hmLay().h || []).slice(), j = h.indexOf(k); if (j < 0) h.push(k); else h.splice(j, 1); hmSet({ h }); }
+function hmTog(k) { if (!isAdmin()) return toast('إخفاء الأقسام للمدير فقط'); const h = (hmLay().h || []).slice(), j = h.indexOf(k); if (j < 0) h.push(k); else h.splice(j, 1); hmSet({ h }); }
 function hmReset() { upd(() => { if (S.cfg.hm) { S.cfg.hm = { ...S.cfg.hm }; delete S.cfg.hm[S.me]; } }); }
 VW.st_hm = () => {
-  const o = hmOrder(), h = hmLay().h || [];
+  const o = hmOrder(), adm = isAdmin(), h = hmHid();
   return {
     t: 'ترتيب الرئيسية',
-    h: '<p class="m">يخص هذا الهاتف وهذا المستخدم فقط. الأقسام التي أخفاها المدير عنك لا تظهر هنا.</p>'
-      + o.map((k, i) => { const off = h.includes(k); return `<div class="card row2"><div class="f1"><b style="${off ? 'opacity:.5' : ''}">${esc(SECS.find(s => s[0] == k)[1])}</b></div><button class="btn s sm" onclick="hmMove('${k}',-1)" ${i ? '' : 'disabled'}>↑</button><button class="btn s sm" onclick="hmMove('${k}',1)" ${i < o.length - 1 ? '' : 'disabled'}>↓</button><button class="btn s sm" onclick="hmTog('${k}')">${off ? 'إظهار' : 'إخفاء'}</button></div>`; }).join('')
-      + '<button class="btn s" onclick="hmReset()">إعادة الترتيب الافتراضي</button>'
+    h: `<p class="m">${adm ? 'يخص هذا الهاتف وهذا المستخدم فقط. الأقسام التي أخفاها المدير عنك لا تظهر هنا.' : 'ترتيب الأقسام في رئيسية هذا الهاتف فقط. إخفاء الأقسام يحدده المدير.'}</p>`
+      + (o.map((k, i) => { const off = adm && h.includes(k); return `<div class="card row2"><div class="f1"><b class="${off ? 'hm-off' : ''}">${esc(SECS.find(s => s[0] == k)[1])}</b></div><button class="btn s sm" onclick="hmMove('${k}',-1)" ${i ? '' : 'disabled'}>↑</button><button class="btn s sm" onclick="hmMove('${k}',1)" ${i < o.length - 1 ? '' : 'disabled'}>↓</button>${adm ? `<button class="btn s sm" onclick="hmTog('${k}')">${off ? 'إظهار' : 'إخفاء'}</button>` : ''}</div>`; }).join('') || emptyBox('لا توجد أقسام ظاهرة لك'))
+      + (o.length ? '<button class="btn s" onclick="hmReset()">إعادة الترتيب الافتراضي</button>' : '')
   };
 };
 /* ---------- أجهزة المحل ---------- */
@@ -181,7 +254,7 @@ VW.st_dev = () => {
   return {
     t: 'أجهزة المحل',
     h: '<p class="m">كل هاتف يظهر هنا بعد أن يزامن مرة. «غائب» يعني لم يزامن منذ 3 أيام، و«قديم» يعني إصداره أقدم من هذا الجهاز.</p>'
-      + (L.map(d => { const old = n - d.t > DEVOLD, ver = (parseInt(String(d.v || '').replace(/\D/g, '')) || 0) < (parseInt(String(cur || '').replace(/\D/g, '')) || 0); return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b style="color:#dc2626">غائب</b>' : ''}${ver ? ' · <b style="color:#d97706">قديم</b>' : ''}</div></div><button class="btn s sm" onclick="devRename('${d.id}')">تسمية</button>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
+      + (L.map(d => { const old = n - d.t > DEVOLD, ver = (parseInt(String(d.v || '').replace(/\D/g, '')) || 0) < (parseInt(String(cur || '').replace(/\D/g, '')) || 0); return `<div class="card row2"><div class="f1"><b>${esc(d.nm || 'جهاز')}${d.id == me ? ' (هذا الجهاز)' : ''}</b><div class="m">${esc(d.who || '—')} · <bdi>${fd(d.t)}</bdi> · ${esc(d.v || '')}${old ? ' · <b class="st-bad">غائب</b>' : ''}${ver ? ' · <b class="st-warn">قديم</b>' : ''}</div></div><button class="btn s sm" onclick="devRename('${d.id}')">تسمية</button>${d.id == me ? '' : `<button class="btn s sm" onclick="devForget('${d.id}')">نسيان</button>`}</div>`; }).join('') || emptyBox('لا توجد أجهزة مسجلة بعد: تظهر بعد أول مزامنة'))
       + '<h3>هاتف ضائع أو مسروق؟</h3><div class="card"><div class="m">1) غيّر كلمة سر حساب المحل في Supabase، فيطلب كل جهاز إعادة إدخالها وينقطع المفقود عن المزامنة.<br>2) غيّر رمز المدير من «المستخدمين».<br>3) إن كان رمز التشفير معروفاً لمن لا يجب أن يعرفه فأعد إعداد المزامنة برمز جديد على كل الأجهزة.</div></div>'
   };
 };
@@ -200,7 +273,7 @@ function msgX(id) { try { localStorage.setItem('shopMsgX', id); } catch (e) { } 
 function ctlMsg() {
   const m = msgActive(); let x = ''; try { x = localStorage.getItem('shopMsgX'); } catch (e) { }
   if (!m || x == m.id) return '';
-  return `<div class="card" style="border:1px solid var(--p);margin:8px 0"><div class="row2"><b>رسالة المعلم</b><button class="bkx" onclick="msgX('${m.id}')" aria-label="إغلاق">✕</button></div><div style="white-space:pre-wrap;margin-top:4px">${esc(m.tx)}</div></div>`;
+  return `<div class="card adm-msg"><div class="row2"><b>رسالة المعلم</b><button class="bkx" onclick="msgX('${m.id}')" aria-label="إغلاق">✕</button></div><div class="adm-msg-tx">${esc(m.tx)}</div></div>`;
 }
 /* ---------- التنظيف التلقائي وتقدير الامتلاء ---------- */
 function trashDays() { return +(S.cfg.trD) || 30; }
@@ -246,8 +319,8 @@ function stFillCard() {
   const cap = idb ? Math.max(0, (IDBW.quota || 0) - (IDBW.usage || 0)) : Math.max(0, 5e6 - n);
   const days = pd > 0 && avg && cap ? Math.floor(cap / (avg * pd)) : 0;
   const est = idb && !IDBW.quota ? 'واسعة جداً' : !days ? 'لا يمكن التقدير بعد' : days > 3650 ? 'أكثر من 10 سنوات' : days > 400 ? '~' + (days / 365).toFixed(1) + ' سنة' : '~' + days + ' يوماً';
-  const R = (l, v) => `<div class="row2" style="margin-top:6px"><b>${l}</b><span class="m">${v}</span></div>`;
-  return `<h3>الذاكرة</h3><div class="card">${R('نوع التخزين', idb ? 'IndexedDB (واسع)' : 'localStorage (حدّه نحو 5 ميغا)')}${R('حجم بيانات المحل', (n / 1e6).toFixed(1) + ' ميغا')}${R('متوسط حجم الصيانة', avg + ' حرفاً')}${R('معدل الاستلام (آخر 60 يوماً)', pd.toFixed(1) + ' يومياً')}${R('تمتلئ الذاكرة بعد نحو', est)}<div class="m" style="margin-top:6px">تقدير تقريبي من الصيانات وحدها، ويتغير بالأرشفة والتنظيف.</div></div>`;
+  const R = (l, v) => `<div class="row2 st-fill-r"><b>${l}</b><span class="m">${v}</span></div>`;
+  return `<h3>الذاكرة</h3><div class="card">${R('نوع التخزين', idb ? 'IndexedDB (واسع)' : 'localStorage (حدّه نحو 5 ميغا)')}${R('حجم بيانات المحل', (n / 1e6).toFixed(1) + ' ميغا')}${R('متوسط حجم الصيانة', avg + ' حرفاً')}${R('معدل الاستلام (آخر 60 يوماً)', pd.toFixed(1) + ' يومياً')}${R('تمتلئ الذاكرة بعد نحو', est)}<div class="m st-fill-r">تقدير تقريبي من الصيانات وحدها، ويتغير بالأرشفة والتنظيف.</div></div>`;
 }
 VW.st_clean = () => {
   if (!isAdmin()) return { t: 'التنظيف التلقائي', h: '<p class="m">للمدير فقط.</p>' };
@@ -284,7 +357,7 @@ VW.st_sec = () => {
 };
 /* ---------- التسجيل في قائمة المزيد ---------- */
 MORE.push(
-  { g: 'dev', o: 15, l: 'ترتيب الرئيسية', d: 'إخفاء الأقسام وترتيبها في رئيسية هذا الجهاز', fn: "go('st_hm')" },
+  { g: 'dev', o: 15, l: 'ترتيب الرئيسية', d: 'ترتيب الأقسام في رئيسية هذا الجهاز', fn: "go('st_hm')" },
   { g: 'work', o: 5, l: 'رسالة المعلم', d: 'ملاحظة قصيرة تظهر في رئيسية الجميع وتنتهي تلقائياً', fn: 'msgEd()', ao: 1, n: () => msgActive() ? 'مفعّلة' : '' },
   { g: 'adm', o: 7, l: 'سجل النشاط', d: 'من حذف واسترجع وغيّر الأسعار والصلاحيات', fn: "go('st_log')", ao: 1, n: () => (S.log || []).length || '' },
   { g: 'adm', o: 8, l: 'التنظيف التلقائي', d: 'أرشفة الصيانات القديمة، مدة المحذوفات والسجل، وتقدير امتلاء الذاكرة', fn: "go('st_clean')", ao: 1, n: () => +S.cfg.rpAuto ? 'مفعّل' : '' },

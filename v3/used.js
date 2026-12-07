@@ -477,10 +477,11 @@ function usdReset() {
   });
 }
 VW.st_usd = () => {
+  if (!isAdmin()) return { t: 'خيارات شراء المستعمل', h: '<p class="m">هذه الصفحة للمدير فقط.</p>' };
   const ed = isAdmin(), hasChkCustom = !!(S.cfg.usd && Array.isArray(S.cfg.usd.chkL)), hasAnyCustom = !!(S.cfg.usd && Object.keys(S.cfg.usd).length);
   return {
     t: 'خيارات شراء المستعمل',
-    h: (ed ? '<p class="m">اضغط على أي بند لتغييره؛ التغيير يصل كل الأجهزة. عرض بيانات البائعين (CIN والهاتف والسعر والصور) يُضبط من: المزيد ← الصلاحيات.</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+    h: '<p class="m">اضغط على أي بند لتغييره؛ التغيير يصل كل الأجهزة. عرض بيانات البائعين (CIN والهاتف والسعر والصور) يُضبط من: المزيد ← الصلاحيات.</p>'
       + '<h3>ما يُطلب عند تسجيل الشراء</h3>'
       + [['cin', 'رقم البطاقة الوطنية (CIN)'], ['imei', 'IMEI'], ['tel', 'هاتف البائع'], ['img', 'صورة البطاقة أو الهاتف'], ['chk', 'إكمال قائمة الفحص']].map(([k, l]) => row(l, `usdCyc('${k}',3)`, USM[usdC(k)])).join('')
       + row('قائمة الفحص (البنود)', 'usdChkEd()', usdChkL().length + ' بنداً')
@@ -512,7 +513,7 @@ VW.st_usd = () => {
       + (ed && hasAnyCustom ? '<button class="btn s" onclick="usdReset()">إرجاع إعدادات شراء المستعمل الافتراضية</button>' : '')
   };
 };
-MORE.push({ g: 'sec', o: 45, l: 'شراء المستعمل', d: 'إلزامية الحقول وقائمة الفحص والتنبيهات والخصوصية والتقرير', fn: "go('st_usd')" });
+MORE.push({ g: 'sec', o: 45, ao: 1, l: 'شراء المستعمل', d: 'إلزامية الحقول وقائمة الفحص والتنبيهات والخصوصية والتقرير', fn: "go('st_usd')" });
 /* ---------- التسجيل في البحث والباركود ---------- */
 SRCH.push({ k: 'used', l: 'مستعمل', run: (n, Q) => usdC('sr') ? S.used.filter(u => usMatch(u, n, Q)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 20).map(usedMini) : [] });
 BCM.push(c => { const n = nz(c); if (usHid() || !usdC('sr') || n.length < 6) return ''; return S.used.filter(u => u.imei && String(u.imei).split(/[\s·,،]+/).map(nz).some(t => t && (t === n || (n.length >= 8 && t.includes(n)))) && usState(u) != 'in').map(usedMini).join(''); });

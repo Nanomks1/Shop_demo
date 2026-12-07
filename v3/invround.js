@@ -375,7 +375,7 @@ window.priceLookupHtml = function (q) {
   const n = nz(q); if (n.length < 2) return '';
   const hid = new Set([
     ...((typeof meU == 'function' && meU() && meU().hs) || []),
-    ...((typeof hmLay == 'function' && hmLay().h) || [])
+    ...((typeof hmHid == 'function' ? hmHid() : ((isAdmin() && typeof hmLay == 'function' && hmLay().h) || [])))
   ]);
   const secOn = (s, hsKey) => !hid.has(hsKey || s) && (typeof jlPrcSecOn != 'function' || jlPrcSecOn(s));
   const noZero = typeof jlPrc == 'function' && !!jlPrc('nz');

@@ -237,8 +237,9 @@ nav button.on{color:var(--pt);font-weight:700}
 .card .sub{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid var(--bl)}
 .card .sub .btn.sm{flex:1 1 auto;min-height:calc(2.05rem * var(--ds));padding:.24em .52em;white-space:nowrap;font-size:var(--t-sm)}
 .row2 .btn.sm{min-height:calc(1.95rem * var(--ds));padding:.22em .55em;font-size:var(--t-sm);white-space:nowrap}
-.bkb{display:flex;align-items:center;gap:8px;padding:7px 10px;margin-bottom:8px;border:1px solid var(--bl);border-radius:var(--rc);background:var(--c);box-shadow:var(--sh);font-size:var(--t-sm)}
-.bkb span{flex:1;color:var(--m)}
+.bkb{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:7px 10px;margin-bottom:8px;border:1px solid var(--bl);border-radius:var(--rc);background:var(--c);box-shadow:var(--sh);font-size:var(--t-sm)}
+.bkb span{flex:1 1 10rem;min-width:0;color:var(--m)}
+.bkb.clk{cursor:pointer}
 .bkb .btn.sm{min-height:1.85rem;padding:.18em .6em;font-size:var(--t-sm)}
 .bkx{background:none;border:0;color:var(--m);font-size:var(--t-lg);padding:4px 8px;cursor:pointer}
 .tk,.tk-b{display:inline-flex;align-items:center;justify-content:center;padding:.12em .48em;border-radius:7px;background:var(--ab);color:var(--pt);font-weight:700;font-size:var(--t-xs);letter-spacing:.35px;direction:ltr;unicode-bidi:isolate;flex:none}
@@ -257,6 +258,7 @@ nav button.on{color:var(--pt);font-weight:700}
 .qpill .qs{font-size:var(--t-xs);color:var(--pt);font-weight:700}
 /* ---- الإعدادات والمفاتيح وأدوات العمل السريع ---- */
 .st-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 4px}
+.st-tools>.st-tbtn:last-child:nth-child(odd){grid-column:1/-1}
 [data-ds=lg] .st-tools{grid-template-columns:1fr}
 .st-tbtn{display:flex;align-items:center;gap:8px;margin:0;padding:.55rem .65rem;cursor:pointer}
 .st-tbtn b{display:block;font-size:var(--t-md);font-weight:700}
@@ -586,8 +588,8 @@ details>summary b{font-size:var(--t-md);font-weight:700}
 .stop .addb .ic{width:1.35rem;height:1.35rem}
 /* ---- أرقام الرئيسية في صندوق واحد بفواصل رفيعة، وسطر «اليوم» داخله ---- */
 .qwrap{background:var(--c);border:1px solid var(--bl);border-radius:var(--rc);overflow:hidden;margin:6px 0 10px}
-.qwrap .qbar.cmp{gap:0;margin:0}
-.qwrap .qpill{border:0;border-radius:0;background:none;border-inline-start:1px solid var(--bl)}
+.qwrap .qbar.cmp{display:flex;gap:0;margin:0}
+.qwrap .qpill{flex:1 1 0;min-width:0;border:0;border-radius:0;background:none;border-inline-start:1px solid var(--bl)}
 .qwrap .qpill:first-child{border-inline-start:0}
 .qwrap .qtd{border-top:1px solid var(--bl);padding:5px 8px;text-align:center;font-size:var(--t-xs)}
 /* ---- شارة عدد النواقص على قسم الرئيسية (تتجه خارج النص فلا تسحق الاسم) ---- */
@@ -726,3 +728,15 @@ html[data-nc="1"] input,html[data-nc="1"] textarea,html[data-nc="1"] select,html
 .jl-row .cc-sw.s{vertical-align:middle}
 .gd-sub{margin-top:4px}
 .gd-q{margin-top:7px}
+/* ---- فئات مساعدة للرئيسية وإدارة المعلم (v139) ---- */
+.hm-srch{margin-top:4px}
+.det-gap{margin-top:12px}
+.det-body{margin-top:8px}
+.sz-reset{width:100%;margin-bottom:6px}
+.log-tags{margin-bottom:8px}
+.hm-off{opacity:.5}
+.st-bad{color:var(--al-t);font-weight:700}
+.st-warn{color:var(--wn-t);font-weight:700}
+.adm-msg{border:1px solid var(--p);margin:8px 0}
+.adm-msg-tx{white-space:pre-wrap;margin-top:4px}
+.st-fill-r{margin-top:6px}

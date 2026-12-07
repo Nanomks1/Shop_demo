@@ -75,7 +75,7 @@ const uEd = needAdm(function (i) {
         u.name = newNm;
         if (wasMe) S.me = newNm;
         u.admin = v.r == 'مدير';
-        if (u.admin) { delete u.pin; delete u.pm; }
+        if (u.admin) { delete u.pin; delete u.pm; delete u.rc; }
         else {
           if (v.p) u.pin = hs(v.p);
           if (wasMe) admSet(false);
