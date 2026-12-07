@@ -150,10 +150,13 @@ VW.st_dbt = () => ({
     + swRow('تاريخ وعد بالسداد (اختياري)', 'asDbtPd()', dbtPd(), 'يظهر في بطاقة الدين ويحمرّ ويُعدّ متأخراً إذا فات')
     + swRow('عرض عمر الدين وآخر تذكير على البطاقة', "asTogCfg('dba')", S.cfg.dba !== 0)
     + row('الترتيب الافتراضي للديون المفتوحة', 'asDbtSo()', DBT_SO[S.cfg.dbs || 'n'].replace('ترتيب: ', ''))
+    + swRow('حصر تذكير الديون بالواتساب بمن له صلاحية الديون', 'asDbtWaTog()', !!S.cfg.dbwa, 'عند التفعيل لا يظهر زر واتساب الديون لبقية الموظفين')
+    + swRow('تنبيه قبل تكرار تذكير الواتساب خلال 24 ساعة', "asTogCfg('dbwt')", S.cfg.dbwt !== 0, 'يمنع إرسال تذكيرين للزبون في اليوم نفسه بالخطأ')
 });
 /* مفتاح إعداد عام: الافتراضي مفعّل، والصفر يوقفه */
 function asTogCfg(k) { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg[k] = S.cfg[k] === 0 ? 1 : 0; }); }
 function asDbtSo() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbs = { n: 'o', o: 'a', a: 'n' }[S.cfg.dbs || 'n']; }); }
+function asDbtWaTog() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbwa = S.cfg.dbwa ? 0 : 1; }); }
 function asReqDelTog() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.rqd = S.cfg.rqd ? 0 : 1; }); }
 /* ---------- طلبات الزبائن ---------- */
 VW.st_req = () => ({

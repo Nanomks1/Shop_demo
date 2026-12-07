@@ -14,18 +14,21 @@ HK.save.push(() => {
   });
 });
 /* ---------- الإعدادات (يضبطها المدير من: المزيد ← شراء المستعمل) ---------- */
-const USD0 = { cin: 1, imei: 1, tel: 0, img: 0, chk: 0, vl: 1, dup: 1, rn: 3, rd: 7, sr: 1, cn: 0, edh: 24, fl: 1, st: 1, ds: 0, rb: 1, bx: 1, rp: 1, hb: 1, pdd: 14, px: 1000, pimg: 0 };
+const USD0 = { cin: 1, imei: 1, tel: 0, img: 0, chk: 0, vl: 1, dup: 1, rn: 3, rd: 7, sr: 1, cn: 0, edh: 24, fl: 1, st: 1, ds: 0, rb: 1, bx: 1, rp: 1, hb: 1, pdd: 14, px: 1000, pimg: 0, invA: 0 };
 const USD_CHK0 = ['iCloud / حساب Google مفتوح', 'الشاشة واللمس', 'البطارية', 'الكاميرا والبصمة', 'العلبة والشاحن'];
 const usdC = k => { const v = (S.cfg.usd || {})[k]; return v === undefined ? USD0[k] : v; };
 const usdChkL = () => Array.isArray((S.cfg.usd || {}).chkL) ? S.cfg.usd.chkL : USD_CHK0;
 const USM = ['اختياري', 'تنبيه عند النقص', 'إجباري'];
 /* ---------- الصلاحيات ---------- */
 const usFull = () => can('usd');                        // رؤية بيانات البائع (CIN، الهاتف، السعر، الصور)
+const usCanInv = () => !usdC('invA') || usFull();
 const usCanEd = u => {
   if (isAdmin()) return true;
   const h = usdC('edh'), inWin = !h || Date.now() - (u.at || 0) < h * 36e5;
   return usFull() ? inWin : !!(h && u.by == S.me && inWin);   // غير المصرّح له: سجله هو فقط وخلال المدة
 };
+const usHid = () => typeof meU == 'function' && meU() && ((Array.isArray(meU().hs) && meU().hs.includes('usd')) || meU().lite);
+const usDiffVal = d => (dg(d || '').trim().startsWith('-') ? -1 : 1) * xn(d);
 /* ---------- حالة السجل (مشتقة من بطاقة الهاتف المرتبطة) ---------- */
 let USC = { v: -1 };
 const usdCache = () => {
@@ -38,7 +41,10 @@ const usdCache = () => {
 function usdSt(u) {
   const c = usdCache(); let r = c.st.get(u.id); if (r) return r;
   let it = c.src.get(u.id) || (u.invId && S.items.find(x => x.id == u.invId)) || null;
-  if (!it && u.imei) { const n = nz(u.imei); if (n.length >= 6) { const f = c.im.find(p => p[0].includes(n)); if (f) it = f[1]; } }
+  if (!it && u.imei) {
+    const toks = String(u.imei).split(/[\s·,،]+/).map(nz).filter(t => t.length >= 6);
+    if (toks.length) { const f = c.im.find(p => toks.some(t => p[0].includes(t))); if (f) it = f[1]; }
+  }
   const s = it ? (it.sold || (+it.cnt || 0) <= 0 ? 'sold' : 'in') : u.ig ? 'ign' : (u.inv && u.invId) ? 'gone' : 'pend';
   r = { s, it }; c.st.set(u.id, r); return r;
 }
@@ -50,19 +56,25 @@ function usPendN(k) {   // عدد السجلات المعلّقة (لم تدخل
   const d = usdC('pdd'), lo = d ? Date.now() - d * 864e5 : 0;
   return (S.used || []).filter(u => u && (u.at || 0) >= lo && usState(u) == 'pend').length;
 }
-const usRpLine = () => { const n = usPendN('rp'); return n ? 'مستعمل: ' + n + ' هاتف مشترى لم يدخل المخزون' : ''; };
-const usRpHtml = () => { const n = usPendN('rp'); return n ? `<div class="card ntc"><span class="f1">${I('alert')} <b>المستعمل:</b> ${n} هاتف مشترى لم يدخل المخزون</span><button class="btn s sm" onclick="go('usd',{uf:'pend'})">افتح</button></div>` : ''; };
+const usRpLine = () => { const n = usPendN('rp'); return n ? 'مستعمل: ' + arCnt(n, 'هاتف مشترى', 'هاتفان مشتريان', 'هواتف مشتراة', 'هاتفاً مشتراً') + ' لم يدخل المخزون' : ''; };
+const usRpHtml = () => { const n = usPendN('rp'); return n ? `<div class="card ntc"><span class="f1">${I('alert')} <b>المستعمل:</b> ${arCnt(n, 'هاتف مشترى', 'هاتفان مشتريان', 'هواتف مشتراة', 'هاتفاً مشتراً')} لم يدخل المخزون</span><button class="btn s sm" onclick="go('usd',{uf:'pend'})">افتح</button></div>` : ''; };
 /* ---------- مسح صور السجلات القديمة (اختياري، الافتراضي لا يمسح؛ يبقى السجل وتُمسح الصورة فقط) ---------- */
 const USD_PI = [0, 90, 180, 365];
-function usdClean() {
+let USD_CLNT = 0;
+function usdClean(force) {
+  if ((typeof LOAD_BAD != 'undefined' && LOAD_BAD) || !S.users || !S.users.length) return;
+  if (typeof SYS != 'undefined' && SYS.busy) return;
+  const now = Date.now();
+  if (!force && now - USD_CLNT < 60000) return;
+  USD_CLNT = now;
   const d = usdC('pimg'); if (!d) return;
-  const lo = Date.now() - d * 864e5; let chg = 0;
+  const lo = now - d * 864e5; let chg = 0;
   (S.used || []).forEach(u => {
-    if (u && u.id && (u.at || 0) < lo && (u.img || IMG[u.id])) { u.img = ''; u.imgx = 1; delete IMG[u.id]; MEDIA.del(u.id).catch(e => errLog('حذف صورة قديمة: ' + (e && e.message || e))); chg = 1; }
+    if (u && u.id && (u.at || 0) < lo && (u.img || IMG[u.id])) { u.img = ''; u.imgx = 1; delImg(u.id); chg = 1; }
   });
   if (chg) save();
 }
-HK.render.push(usdClean);
+HK.render.push(() => usdClean(false));
 /* ---------- فحوص الإدخال ---------- */
 function usDup(imei, selfId) {
   const me = selfId ? S.used.find(x => x.id == selfId) : null, own = me ? usItem(me) : null;
@@ -95,9 +107,13 @@ const usdWarn = list => new Promise(res => {
   sheetOpen(res);
 }).then(v => !!v);
 /* ---------- الصور: التقاط أو معرض، وإمكانية إضافة صورة أخرى تُكدَّس تحت الأولى (صورة واحدة محفوظة) ---------- */
-let UR = {}, UI = '', UCAMS = null, UAPP = 0, UCH = new Set(), UPR = 0;
+let UR = {}, UI = '', UCAMS = null, UAPP = 0, UCH = new Set(), UPR = 0, UCAM_RUN = 0;
 const usdCur = () => UI.startsWith('data:') ? UI : (UI && UR.id && IMG[UR.id]) || '';
-function usCamStop() { if (UCAMS) { UCAMS.getTracks().forEach(t => t.stop()); UCAMS = null; } const b = $('ucam_box'); if (b) b.remove(); }
+function usCamStop() {
+  UCAM_RUN++;
+  if (UCAMS) { UCAMS.getTracks().forEach(t => t.stop()); UCAMS = null; }
+  const b = $('ucam_box'); if (b) b.remove();
+}
 HK.hide.push(usCamStop);
 function usShowIm() { const m = $('u_im'); if (!m) return; m.src = usdCur(); m.hidden = false; ['u_imx', 'u_ima'].forEach(i => { if ($(i)) $(i).hidden = false; }); }
 function usImDel() { UI = ''; const m = $('u_im'); if (m) { m.hidden = true; m.removeAttribute('src'); } ['u_imx', 'u_ima'].forEach(i => { if ($(i)) $(i).hidden = true; }); }
@@ -112,7 +128,7 @@ function usdDraw(src) {
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
     let y = 0; if (ex) { x.drawImage(ex, Math.round((W - ex.width) / 2), 0); y = ex.height; }
     x.drawImage(src, Math.round((W - nw) / 2), y, nw, nh);
-    UI = c.toDataURL('image/jpeg', .62); usShowIm();
+    UI = c.toDataURL('image/jpeg', H > px * 1.5 ? .58 : .62); usShowIm();
   };
   if (!cur) { fin(null); return Promise.resolve(); }
   return new Promise(res => { const e = new Image(); e.onload = () => { fin(e); res(); }; e.onerror = () => { fin(null); res(); }; e.src = cur; });
@@ -128,10 +144,16 @@ function usCam(app) {
   if ($('ucam_box')) return usCamStop();
   UAPP = app ? 1 : 0;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('u_i').click();
+  const runId = ++UCAM_RUN;
   $('u_im').insertAdjacentHTML('beforebegin', '<div id="ucam_box" class="card rp-cam-box"><video id="ucam_v" autoplay playsinline muted class="rp-cam-v"></video><div class="row2"><button type="button" class="btn sm f1" onclick="usCamSnap()">التقاط</button><button type="button" class="btn s sm" onclick="usCamStop()">إلغاء</button></div></div>');
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => {
-    const v = $('ucam_v'); if (!v) { s.getTracks().forEach(t => t.stop()); return; } UCAMS = s; v.srcObject = s;
-  }).catch(e => { usCamStop(); toast(typeof camErr == 'function' ? camErr(e) : 'تعذر فتح الكاميرا', 0, 15000); $('u_i').click(); });
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }).then(s => {
+    const v = $('ucam_v');
+    if (!v || runId !== UCAM_RUN) { s.getTracks().forEach(t => t.stop()); return; }
+    UCAMS = s; v.srcObject = s; v.play().catch(() => { });
+  }).catch(e => {
+    if (runId !== UCAM_RUN) return;
+    usCamStop(); toast(typeof camErr == 'function' ? camErr(e) : 'تعذر فتح الكاميرا', 0, 15000); $('u_i').click();
+  });
 }
 function usCamSnap() {
   const v = $('ucam_v'); if (!v || !v.videoWidth) return toast('انتظر ظهور الصورة ثم اضغط التقاط');
@@ -159,16 +181,23 @@ function usdChkTog(j) {
   if (UCH.has(x)) UCH.delete(x); else UCH.add(x);
   const b = document.querySelectorAll('.us-ck')[j]; if (b) b.classList.toggle('on', UCH.has(x));
 }
+function usDiffWarn() {
+  const n = $('u_dn'), el = $('u_diff'); if (!n || !el) return;
+  const d = el.value.trim() === '' ? 0 : usDiffVal(el.value);
+  n.hidden = d >= 0;
+  if (d < 0) n.textContent = 'سعر المستعمل أعلى من سعر الهاتف: المحل هو من يدفع ' + (-d) + ' للزبون (الفرق بالسالب)';
+}
 function usOpen(rec) {
   UR = rec || {}; UI = UR.img || ''; UAPP = 0; UCH = new Set(UR.chk || []);
-  UPR = UR.repPr || (UR.repOf ? xn((S.items.find(x => x.id == UR.repOf) || {}).price) : 0);
+  const soldIt = UR.repOf ? S.items.find(x => x.id == UR.repOf) : null;
+  UPR = UR.repPr || (soldIt ? (typeof phPrice == 'function' ? phPrice(soldIt.price) : xn(soldIt.price)) : 0);
   const shownImg = usdCur(), L = usdChkL(), mk = k => usdC(k) == 2 ? ' *' : '';
   $('sh').innerHTML = `<div class="bar"></div><h3>${UR.id ? 'تعديل شراء مستعمل' : (UR.repOf ? 'روپريز: استلام هاتف الزبون' : 'شراء هاتف مستعمل')}</h3>`
     + (typeof rpDatalists == 'function' ? rpDatalists() : '')
     + (UR.repTxt ? `<div class="card rp-sum-box"><b>مقابل بيع:</b> ${esc(UR.repTxt)}</div>` : '')
     + `<label>الجهاز / الموديل<input id="u_dev" data-sug="rd" value="${esc(UR.dev || '')}" placeholder="اختر ماركة من الأسفل أو اكتب الموديل (مثال: Samsung A54)" oninput="syncUsBrand()"></label>`
     + `<div class="rp-chip-box">${S.tags.brand.map((b, j) => `<button type="button" class="tag us-br" onclick="pickUsBrand(${j})">${esc(b)}</button>`).join('')}</div>`
-    + `<div class="row2"><label class="f1">سعر شراء المستعمل<input id="u_price" type="tel" value="${esc(UR.price || '')}" oninput="usCalcDiff()"></label>${UR.repOf ? `<label class="f1">الفرق المقبوض (الصولد)<input id="u_diff" type="tel" value="${esc(UR.diff || '')}"></label>` : ''}</div>`
+    + `<div class="row2"><label class="f1">سعر شراء المستعمل<input id="u_price" type="tel" inputmode="decimal" value="${esc(UR.price || '')}" oninput="usCalcDiff()"></label>${UR.repOf ? `<label class="f1">الفرق المقبوض (الصولد)<input id="u_diff" type="tel" inputmode="decimal" value="${esc(UR.diff || '')}" oninput="usDiffWarn()"></label>` : ''}</div>`
     + (UR.repOf ? '<div id="u_dn" class="rs" hidden></div>' : '')
     + `<div class="row2"><label class="f1">اسم البائع<input id="u_name" autocomplete="off" value="${esc(UR.name || '')}"></label><label class="f1">رقم البطاقة (CIN)${mk('cin')}<input id="u_cin" value="${esc(UR.cin || '')}" placeholder="مثال: D123456"></label></div>`
     + `<label>هاتف البائع${mk('tel')}<input id="u_tel" type="tel" value="${esc(UR.tel || '')}" oninput="xCustLookup('u_name','u_tel',0)"></label>`
@@ -177,14 +206,14 @@ function usOpen(rec) {
     + `<div><label>صورة البطاقة الوطنية / الهاتف (محمية)${mk('img')}</label><div class="row2"><button type="button" class="btn s sm" onclick="usCam()">التقاط صورة</button><button type="button" class="btn s sm" onclick="UAPP=0;$('u_i').click()">من المعرض</button><button type="button" id="u_ima" class="btn s sm" onclick="usCam(1)" ${shownImg ? '' : 'hidden'}>+ صورة أخرى</button><button type="button" id="u_imx" class="btn s sm del" onclick="usImDel()" ${shownImg ? '' : 'hidden'}>حذف الصورة</button></div><img id="u_im" ${shownImg ? `src="${shownImg}"` : 'hidden'} class="rp-sheet-im"><input id="u_i" type="file" accept="image/*" hidden onchange="usIM(this.files[0]);this.value=''"></div>`
     + `<label>ملاحظة (الحالة، الملحقات...)<textarea id="u_note">${esc(UR.note || '')}</textarea></label>`
     + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="usSub()">حفظ</button></div>`;
-  syncUsBrand();
+  syncUsBrand(); usDiffWarn();
   sheetOpen(v => { if (v) usCommit(UR, v); });
 }
 function usCalcDiff() {
   if (!UPR || !$('u_diff')) return;
-  const d = UPR - xn($('u_price').value), n = $('u_dn');
-  $('u_diff').value = String(Math.round(d * 100) / 100);
-  if (n) { n.hidden = d >= 0; n.textContent = d < 0 ? 'سعر المستعمل أعلى من سعر الهاتف: المحل هو من يدفع ' + (-d) + ' للزبون (الفرق بالسالب)' : ''; }
+  const d = Math.round((UPR - xn($('u_price').value)) * 100) / 100;
+  $('u_diff').value = String(d);
+  usDiffWarn();
 }
 function usSub() {
   const dev = $('u_dev').value.trim(), name = $('u_name').value.trim();
@@ -205,7 +234,9 @@ function usSub() {
   });
 }
 async function usCommit(rec, v) {
-  const live = rec.id ? S.used.find(x => x.id == rec.id) : null, isNew = !live;
+  const live = rec.id ? S.used.find(x => x.id == rec.id) : null;
+  if (rec.id && !live) return toast('حُذف هذا السجل من جهاز آخر');
+  const isNew = !live;
   const back = msg => { if (msg) toast(msg, null, 6000); setTimeout(() => usOpen({ ...rec, ...v }), 260); };   // يعيد فتح النموذج بما كُتب (المرجع الحقيقي يُعدَّل دائماً عبر المعرّف)
   if (live && !usCanEd(live)) return toast('لا يمكنك تعديل هذا السجل (انتهت مدة التعديل أو ليس لك)');
   const stop = [], warn = [];
@@ -221,7 +252,7 @@ async function usCommit(rec, v) {
   }
   if (usdC('dup') && v.imei && (isNew || v.imei != live.imei)) { const d = usDup(v.imei, live && live.id); if (d) warn.push('رقم IMEI موجود مسبقاً في ' + d); }
   const rn = usdC('rn');
-  if (isNew && rn) { const rc = usdRepeat(v, ''); if (rc + 1 >= rn) warn.push('البائع نفسه سجّل ' + rc + ' هاتفاً خلال ' + usdC('rd') + ' أيام: هذا الهاتف رقم ' + (rc + 1)); }
+  if (isNew && rn) { const rc = usdRepeat(v, ''); if (rc + 1 >= rn) warn.push('البائع نفسه سجّل ' + arCnt(rc, 'هاتف', 'هاتفين', 'هواتف', 'هاتفاً') + ' خلال ' + arCnt(usdC('rd'), 'يوم', 'يومين', 'أيام', 'يوماً') + ': هذا الهاتف رقم ' + (rc + 1)); }
   if (warn.length && !(await usdWarn(warn))) return back();
   if (live) {
     commit('تم التعديل', () => {
@@ -239,7 +270,7 @@ async function usCommit(rec, v) {
   let took = 0;
   if (v.repOf) {
     const it = S.items.find(x => x.id == v.repOf);
-    if (it && av(it) > 0) { it.cnt = Math.max(0, it.cnt - 1); phSoldFix(it); it.by = S.me; it.at = Date.now(); took = 1; }
+    if (it && av(it) > 0) { it.cnt = Math.max(0, it.cnt - 1); phSoldFix(it); touch(it); took = 1; }
   }
   save(); render();
   toast(v.repOf ? 'تم تسجيل الروپريز وخصم الهاتف المباع' : 'تم تسجيل الشراء', () => {
@@ -253,17 +284,25 @@ function usEd(id) { const u = S.used.find(x => x.id == id); if (!u) return; if (
 function usDel(id) {
   const u = S.used.find(x => x.id == id); if (!u) return;
   if (!can('del')) return toast('الحذف للمدير فقط');
-  sure('حذف «شراء ' + u.dev + '» ؟' + (u.repOf ? ' (سيُعاد الهاتف المباع في الروپريز إلى المخزون)' : ''), 'حذف').then(y => {
+  const hasRepIt = !!(u.repOf && S.items.find(x => x.id == u.repOf));
+  const invIt = usItem(u), inStk = !!(invIt && !invIt.sold);
+  const msg = 'حذف «شراء ' + u.dev + '» ؟'
+    + (hasRepIt ? ' (سيُعاد الهاتف المباع في الروپريز إلى المخزون)' : '')
+    + (inStk ? ' (ملاحظة: ما زال لهذا الهاتف بطاقة في المخزون لن تُحذف تلقائياً)' : '');
+  sure(msg, 'حذف').then(y => {
     if (!y) return;
     const i = S.used.findIndex(x => x.id == id); if (i < 0) return;
-    const o = S.used.splice(i, 1)[0], t = { id: uid(), coll: 'used', obj: o, label: 'شراء ' + o.dev, t: Date.now() };
+    const o = S.used.splice(i, 1)[0], t = { id: uid(), coll: 'used', obj: o, label: 'شراء ' + o.dev, t: Date.now(), by: S.me || '' };
     const repIt = o.repOf ? S.items.find(x => x.id == o.repOf) : null;
     if (repIt) { repIt.cnt += 1; phSoldFix(repIt); repIt.by = S.me; }
-    S.trash.push(t); save(); render();
+    S.trash.push(t);
+    if (typeof logAct == 'function') logAct('حذف', logLbl('used', 'شراء ' + o.dev));
+    save(); render();
     toast('تم الحذف', () => restore(t.id, 1));
   });
 }
 function usIgn(id, on) {
+  if (!usCanInv()) return toast('استبعاد المستعمل للمصرّح لهم فقط');
   const u = S.used.find(x => x.id == id); if (!u) return;
   commit(on ? 'تم الاستبعاد من المخزون' : 'تم إلغاء الاستبعاد', () => { if (on) u.ig = 1; else delete u.ig; });
 }
@@ -273,12 +312,23 @@ function usZoom(id) {
   sheetOpen(() => { });
 }
 /* ---------- الإدخال للمخزون ---------- */
+function usDevStrip(dev, br) {
+  const d = String(dev || '').trim();
+  if (!br) return d;
+  if (d.toLowerCase().startsWith(br.toLowerCase()) && (!d[br.length] || /\s/.test(d[br.length]))) return d.slice(br.length).trim() || d;
+  const m = d.match(/^(\S+)\s+(.+)$/);
+  if (m && nz(m[1]) == nz(br)) return m[2].trim() || d;
+  return d;
+}
 function usInv(id) {
+  if (!usCanInv()) return toast('إدخال المستعمل للمخزون للمصرّح لهم فقط');
   const u = S.used.find(x => x.id == id); if (!u) return;
-  if (usState(u) == 'in') return toast('هذا الهاتف في المخزون مسبقاً');
+  const st = usState(u);
+  if (st == 'in') return toast('هذا الهاتف في المخزون مسبقاً');
+  if (st == 'sold') return toast('هذا الهاتف مسجّل كمباع');
   $('sh').innerHTML = '';
   const br = (typeof brOfName == 'function' ? brOfName(u.dev) : '') || '', cn = usdC('cn') && u.price;
-  const nm = br && u.dev.toLowerCase().startsWith(br.toLowerCase()) ? (u.dev.slice(br.length).trim() || u.dev) : u.dev;
+  const nm = usDevStrip(u.dev, br);
   const noteText = [u.note || '', cn ? 'سعر الشراء: ' + u.price : ''].filter(Boolean).join(' · ');
   sheetOpen(v => {
     if (!v) return;
@@ -286,22 +336,23 @@ function usInv(id) {
     phDone(v, PR);
   });
   phForm({ brand: br, name: nm, imei: u.imei || '', price: '', note: noteText, cond: 'مستعمل', cnt: 1, _fromUsed: 1 });
-  if ($('pp')) $('pp').placeholder = 'اكتب سعر البيع' + (cn && usFull() ? ' (اشتريته بـ ' + u.price + ')' : '');
+  if ($('pp')) $('pp').placeholder = 'اكتب سعر البيع' + (u.price && usFull() ? ' (اشتريته بـ ' + u.price + ')' : '');
 }
 /* ---------- الروپريز ---------- */
 window.usFromRep = function (itemId) {
   const it = S.items.find(x => x.id == itemId); if (!it) return;
   if (typeof av == 'function' && av(it) <= 0) return toast('لا توجد قطع متاحة من هذا الهاتف');
   const title = [it.brand, it.name, it.color, it.cap].filter(Boolean).join(' ');
-  usOpen({ repOf: it.id, repTxt: title + (it.price ? ' (' + it.price + ')' : ''), repPr: xn(it.price) });
+  const pr = typeof phPrice == 'function' ? phPrice(it.price) : xn(it.price);
+  usOpen({ repOf: it.id, repTxt: title + (it.price ? ' (' + it.price + ')' : ''), repPr: pr });
 };
 function usRepPick() {
-  $('sh').innerHTML = `<div class="bar"></div><h3>اختر الهاتف الذي يشتريه الزبون</h3><input id="urp_q" placeholder="ابحث بالماركة أو الموديل" oninput="usRepF()"><div id="urp_l"></div><div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button></div>`;
+  $('sh').innerHTML = `<div class="bar"></div><h3>اختر الهاتف الذي يشتريه الزبون</h3><input id="urp_q" placeholder="ابحث بالماركة أو الموديل أو IMEI" oninput="usRepF()"><div id="urp_l"></div><div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button></div>`;
   sheetOpen(() => { }); usRepF();
 }
 function usRepF() {
   const q = ($('urp_q') || {}).value || '', n = nz(q);
-  const L = S.items.filter(i => i.sec == 'phones' && !i.sold && av(i) > 0 && (!n || nzHit(nz([i.brand, i.name, i.color, i.ram, i.cap, i.cond].join(' ')), q, n))).slice(0, 12);
+  const L = S.items.filter(i => i.sec == 'phones' && !i.sold && av(i) > 0 && (!n || nzHit(nz([i.brand, i.name, i.color, i.ram, i.cap, i.cond, i.imei, i.code].join(' ')), q, n))).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 12);
   if ($('urp_l')) $('urp_l').innerHTML = L.map(i => `<button type="button" class="card row2 us-pick" onclick="usRepGo('${i.id}')"><div class="f1"><b><bdi>${esc([i.brand, i.name].filter(Boolean).join(' '))}</bdi></b><div class="m">${esc([i.color, i.ram, i.cap, i.cond].filter(Boolean).join(' · '))}</div></div>${i.price ? prBadge(i.price) : ''}</button>`).join('') || '<p class="m">لا توجد هواتف متاحة مطابقة</p>';
 }
 function usRepGo(id) { finish(null); setTimeout(() => usFromRep(id), 380); }
@@ -309,9 +360,9 @@ function usRepGo(id) { finish(null); setTimeout(() => usFromRep(id), 380); }
 const usChip = u => { const s = usState(u); return `<span class="us-st ${s}">${USL[s]}</span>`; };
 function usActs(u) {
   const s = usState(u), it = usItem(u), b = [];
-  if (s == 'pend' || s == 'gone') b.push(`<button class="btn s sm" onclick="usInv('${u.id}')">إدخال للمخزون</button>`);
-  if (s == 'pend') b.push(`<button class="btn s sm" onclick="usIgn('${u.id}',1)">لن يدخل المخزون</button>`);
-  if (s == 'ign') b.push(`<button class="btn s sm" onclick="usIgn('${u.id}',0)">إلغاء الاستبعاد</button>`);
+  if (usCanInv() && (s == 'pend' || s == 'gone')) b.push(`<button class="btn s sm" onclick="usInv('${u.id}')">إدخال للمخزون</button>`);
+  if (usCanInv() && s == 'pend') b.push(`<button class="btn s sm" onclick="usIgn('${u.id}',1)">لن يدخل المخزون</button>`);
+  if (usCanInv() && s == 'ign') b.push(`<button class="btn s sm" onclick="usIgn('${u.id}',0)">إلغاء الاستبعاد</button>`);
   if (s == 'in' && it) b.push(`<button class="btn s sm" onclick="phGO('${it.id}')">فتح بطاقة الهاتف</button>`);
   if (usCanEd(u)) b.push(`<button class="btn s sm" onclick="usEd('${u.id}')">تعديل</button>`);
   if (can('del')) b.push(`<button class="btn s sm del rp-icb" onclick="usDel('${u.id}')">حذف</button>`);
@@ -321,10 +372,11 @@ const usMeta = u => `<div class="rp-meta"><div class="rp-meta-line"><span><bdi c
 const usedCard = u => {
   if (!usFull()) return usedLite(u);
   const im = uImg(u), rn = usdC('rn'), rep = rn ? usdRepeat(u, u.id) + 1 : 0, L = usdChkL(), un = L.filter(x => !(u.chk || []).includes(x));
+  const dv = u.diff ? usDiffVal(u.diff) : 0;
   return `<div class="card"><div class="row2 us-wrap">${im ? `<img onclick="usZoom('${u.id}')" src="${im}" class="rp-th">` : ''}<div class="f1"><b><bdi>${esc(u.dev)}</bdi></b>${usdC('st') ? usChip(u) : ''}<div class="m">البائع: ${esc(u.name)}</div></div>${u.tel ? xTel(u.tel) : ''}${u.price ? prBadge(u.price) : ''}</div>`
     + (u.cin ? `<div class="m us-cin us-mt">${I('idcard')} CIN: <bdi>${esc(u.cin)}</bdi></div>` : `<div class="rs us-mt">بدون رقم بطاقة وطنية (CIN)</div>`)
-    + (rn && rep >= rn ? `<div class="rs us-mt">بائع متكرر: ${rep} هواتف خلال ${usdC('rd')} أيام</div>` : '')
-    + (u.repTxt ? `<div class="m">روپريز مقابل: ${esc(u.repTxt)}${u.diff ? ' · الفرق ' + (xn(u.diff) < 0 ? 'دفعه المحل' : 'المقبوض') + ': <b>' + esc(String(u.diff).replace('-', '')) + ' درهم</b>' : ''}</div>` : '')
+    + (rn && rep >= rn ? `<div class="rs us-mt">بائع متكرر: ${arCnt(rep, 'هاتف', 'هاتفين', 'هواتف', 'هاتفاً')} خلال ${arCnt(usdC('rd'), 'يوم', 'يومين', 'أيام', 'يوماً')}</div>` : '')
+    + (u.repTxt ? `<div class="m">روپريز مقابل: ${esc(u.repTxt)}${u.diff ? ' · الفرق ' + (dv < 0 ? 'دفعه المحل' : 'المقبوض') + ': <b>' + esc(String(Math.abs(dv))) + ' درهم</b>' : ''}</div>` : '')
     + (u.imei ? `<div class="m">IMEI: <bdi class="ltr">${esc(u.imei)}</bdi></div>` : '')
     + (Array.isArray(u.chk) && L.length ? (un.length ? `<div class="m">لم يُفحص: ${esc(un.join('، '))}</div>` : '<div class="m">تم فحص كل البنود ✓</div>') : '')
     + (u.imgx && !u.img ? '<div class="m">حُذفت الصورة تلقائياً بعد المدة المحددة</div>' : '')
@@ -334,33 +386,42 @@ const usedCard = u => {
 const usedLite = u => `<div class="card"><div class="row2"><div class="f1"><b><bdi>${esc(u.dev)}</bdi></b>${usdC('st') ? usChip(u) : ''}${u.imei ? `<div class="m">IMEI: <bdi class="ltr">${esc(u.imei)}</bdi></div>` : ''}${u.note ? `<div class="m">${esc(u.note)}</div>` : ''}</div></div>` + usMeta(u) + usActs(u) + '</div>';
 const usGoQ = id => { const u = S.used.find(x => x.id == id); if (u) go('usd', { q: u.imei || u.dev }); };
 const usedMini = u => `<div class="card row2 us-pick" onclick="usGoQ('${u.id}')"><div class="f1"><b><bdi>${esc(u.dev)}</bdi></b>${usChip(u)}<div class="m">مشترى مستعمل · <bdi class="ltr">${fd(u.at)}</bdi></div></div></div>`;
-const usHay = u => (usFull() ? [u.dev, u.name, u.cin, u.tel, u.imei, u.note, u.repTxt] : [u.dev, u.imei, u.note, u.repTxt]).concat(u.repOf ? ['روپريز'] : [], [USL[usState(u)]]).join(' ');
+const usHay = u => (usFull() ? [u.dev, u.name, u.cin, u.tel, u.imei, u.note, u.repTxt] : [u.dev, u.imei, u.note]).concat(u.repOf ? ['روپريز'] : [], [USL[usState(u)]]).join(' ');
 const usMatch = (u, n, q) => nzHit(nz(usHay(u)), q, n);
 /* ---------- الشاشة: شرائح الفلترة والقائمة ---------- */
 const usdFlt = { pend: u => usState(u) == 'pend', nocin: u => !u.cin, noimg: u => !u.img && !u.imgx, rep: u => !!u.repOf };
 function usChips() {
+  if (!usFull() && (V.uf == 'nocin' || V.uf == 'noimg')) V.uf = '';
   const L = S.used || [], c = k => L.filter(usdFlt[k]).length;
   const A = [['', 'الكل', L.length], ['pend', 'لم يدخل المخزون', c('pend')], ...(usFull() ? [['nocin', 'بدون CIN', c('nocin')], ['noimg', 'بدون صورة', c('noimg')]] : []), ['rep', 'روپريز', c('rep')]];
-  return A.map(([k, l, n]) => `<button class="tag ${(V.uf || '') == k ? 'on' : ''}" onclick="V.uf='${k}';V.lim=40;usF()">${l} <small>${n}</small></button>`).join('');
+  return A.map(([k, l, n]) => `<button class="tag ${(V.uf || '') == k ? 'on' : ''}" onclick="V.uf='${k}';V.lim=40;usF()">${l} (${n})</button>`).join('');
 }
 function usListHtml() {
-  let L = (S.used || []).slice(); const n = nz(V.q || '');
+  if (!usFull() && (V.uf == 'nocin' || V.uf == 'noimg')) V.uf = '';
+  let L = (S.used || []).slice(); const qRaw = V.q || '', n = nz(qRaw);
   if (V.uf && usdFlt[V.uf]) L = L.filter(usdFlt[V.uf]);
-  if (n) L = L.filter(u => usMatch(u, n, V.q));
+  if (n) L = L.filter(u => usMatch(u, n, qRaw));
   const np = u => usState(u) == 'pend' ? 1 : 0;
   L.sort(usdC('ds') ? (a, b) => np(b) - np(a) || (b.at || 0) - (a.at || 0) : (a, b) => (b.at || 0) - (a.at || 0));
-  if (!L.length) return emptyBox(n || V.uf ? 'لا توجد سجلات مطابقة' : 'لا توجد سجلات شراء مستعمل بعد', n || V.uf ? '' : 'اضغط على «+ تسجيل شراء هاتف مستعمل» في الأعلى');
+  if (!L.length) {
+    const allHit = n && V.uf ? (S.used || []).filter(u => usMatch(u, n, qRaw)).length : 0;
+    const hint = allHit ? `<div class="card row2"><span class="f1 m">${arCnt(allHit, 'سجل مطابق', 'سجلان مطابقان', 'سجلات مطابقة', 'سجلاً مطابقاً')} في «الكل»</span><button type="button" class="btn s sm" onclick="V.uf='';V.lim=40;usF()">البحث في الكل</button></div>` : '';
+    return emptyBox(n || V.uf ? 'لا توجد سجلات مطابقة' : 'لا توجد سجلات شراء مستعمل بعد', n || V.uf ? '' : 'اضغط على «+ تسجيل شراء هاتف مستعمل» في الأعلى') + hint;
+  }
   const limN = V.lim || 40, rem = L.length - limN;
   return L.slice(0, limN).map(usedCard).join('') + (rem > 0 ? `<button class="btn s" onclick="V.lim=(V.lim||40)+40;usF()">عرض المزيد (+${Math.min(40, rem)} من ${rem} متبقية)</button>` : '');
 }
-function usF() { if ($('usc')) $('usc').innerHTML = usChips(); if ($('usl')) $('usl').innerHTML = usListHtml(); }
+function usF() {
+  if ($('usc')) $('usc').innerHTML = usChips();
+  if ($('usl')) $('usl').innerHTML = usListHtml();
+  const c = $('us_q_clr'); if (c) c.hidden = !String(V.q || '').trim();
+}
 function usClrQ() { V.q = ''; V.lim = 40; const i = $('us_q'); if (i) { i.value = ''; i.focus(); } usF(); }
 VW.usd = () => ({
   t: 'شراء المستعمل',
   h: `<button class="btn" onclick="usAdd()">+ تسجيل شراء هاتف مستعمل</button>`
-    + (usdC('rb') || usFull() ? `<div class="row2">${usdC('rb') ? `<button class="btn s sm f1" onclick="usRepPick()">${I('swap')} روپريز (تبديل بهاتف من المحل)</button>` : ''}${usFull() ? `<button class="btn s sm" onclick="usExp()">تصدير السجل</button>` : ''}</div>` : '')
-    + (usdC('fl') ? `<div class="rp-chip-box" id="usc">${usChips()}</div>` : '')
-    + `<div class="row2"><input id="us_q" class="f1" placeholder="${usFull() ? 'ابحث بالاسم، رقم البطاقة CIN، IMEI أو الموديل' : 'ابحث بالموديل أو IMEI'}" value="${esc(V.q || '')}" oninput="V.q=this.value;V.lim=40;usF()"><button class="btn s sm" onclick="usClrQ()">✕</button></div>`
+    + (usdC('rb') || usFull() ? `<div class="pair-grid">${usdC('rb') ? `<button class="btn s" onclick="usRepPick()">${I('swap')} روپريز (تبديل)</button>` : ''}${usFull() ? `<button class="btn s" onclick="usExp()">تصدير السجل</button>` : ''}</div>` : '')
+    + `<div class="sec-panel">${usdC('fl') ? `<div class="sec-tags" id="usc">${usChips()}</div>` : ''}<div class="q-wrap ${usdC('fl') ? 'gd-q' : ''}"><input id="us_q" placeholder="${usFull() ? 'ابحث بالاسم، رقم البطاقة CIN، IMEI أو الموديل' : 'ابحث بالموديل أو IMEI'}" value="${esc(V.q || '')}" oninput="V.q=this.value;V.lim=40;usF()"><button id="us_q_clr" type="button" class="q-clr" ${V.q ? '' : 'hidden'} onclick="usClrQ()" aria-label="مسح البحث">✕</button></div></div>`
     + `<div id="usl">${usListHtml()}</div>`
 });
 /* ---------- تصدير السجل (CSV بلا صور) ---------- */
@@ -372,7 +433,7 @@ function usExp() {
 function usExpGo(d) {
   if (!usFull()) return;
   const lo = d == 1 ? new Date().setHours(0, 0, 0, 0) : d ? Date.now() - d * 864e5 : 0;
-  const q = x => { let s = String(x == null ? '' : x); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const q = x => { let s = String(x == null ? '' : x); if (/^[\t\r=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const H = ['التاريخ', 'الجهاز', 'IMEI', 'اسم البائع', 'CIN', 'هاتف البائع', 'سعر الشراء', 'الفرق (روپريز)', 'الحالة', 'الموظف', 'ملاحظة'];
   const rows = S.used.filter(u => (u.at || 0) >= lo).sort((a, b) => (a.at || 0) - (b.at || 0)).map(u => [fd(u.at).replace(/\u200E/g, ''), u.dev, u.imei, u.name, u.cin, u.tel, u.price, u.diff, USL[usState(u)], u.by, u.note].map(q).join(','));
   if (!rows.length) return toast('لا توجد سجلات في هذه المدة');
@@ -390,13 +451,18 @@ function usdPimg() {
   if (!isAdmin()) return toast('للمدير فقط');
   const nx = USD_PI[(USD_PI.indexOf(usdC('pimg')) + 1) % USD_PI.length];
   if (!nx) return usdSet('pimg', 0);
-  const n = (S.used || []).filter(u => u.img && (u.at || 0) < Date.now() - nx * 864e5).length;
-  sure('مسح صور المستعمل الأقدم من ' + nx + ' يوماً؟' + (n ? ' سيُمسح الآن ' + n + ' صورة ولا يمكن استرجاعها.' : ''), 'تفعيل').then(y => { if (y) usdSet('pimg', nx); });
+  const n = (S.used || []).filter(u => (u.img || IMG[u.id]) && (u.at || 0) < Date.now() - nx * 864e5).length;
+  sure('مسح صور المستعمل الأقدم من ' + nx + ' يوماً؟' + (n ? ' سيُمسح الآن ' + arCnt(n, 'صورة', 'صورتان', 'صور', 'صورة') + ' ولا يمكن استرجاعها.' : ''), 'تفعيل').then(y => { if (y) { usdSet('pimg', nx); usdClean(true); } });
 }
 const usdPx = () => usdSet('px', ({ 800: 1000, 1000: 1400 })[usdC('px')] || 800);
 function usdNum(k, l) {
   if (!isAdmin()) return toast('للمدير فقط');
-  ask(l, [{ k: 'v', l: 'القيمة (0 = إيقاف أو بلا حد)', t: 'tel', v: usdC(k) }]).then(v => { if (v && v.v.trim() !== '') usdSet(k, ci(v.v)); });
+  ask(l, [{ k: 'v', l: k == 'rd' ? 'عدد الأيام (1 فأكثر)' : 'القيمة (0 = إيقاف أو بلا حد)', t: 'tel', v: usdC(k) }]).then(v => {
+    if (!v || v.v.trim() === '') return;
+    const n = ci(v.v);
+    if (k == 'rd' && n < 1) return toast('اكتب يوماً واحداً على الأقل');
+    usdSet(k, n);
+  });
 }
 function usdChkEd() {
   if (!isAdmin()) return toast('للمدير فقط');
@@ -404,40 +470,51 @@ function usdChkEd() {
     if (v) usdSet('chkL', [...new Set(v.v.split(/\n+/).map(x => x.trim()).filter(Boolean))].slice(0, 12));
   });
 }
-VW.st_usd = () => ({
-  t: 'خيارات شراء المستعمل',
-  h: '<p class="m">اضغط على أي بند لتغييره؛ التغيير يصل كل الأجهزة. عرض بيانات البائعين (CIN والهاتف والسعر والصور) يُضبط من: المزيد ← الصلاحيات.</p>'
-    + '<h3>ما يُطلب عند تسجيل الشراء</h3>'
-    + [['cin', 'رقم البطاقة الوطنية (CIN)'], ['imei', 'IMEI'], ['tel', 'هاتف البائع'], ['img', 'صورة البطاقة أو الهاتف'], ['chk', 'إكمال قائمة الفحص']].map(([k, l]) => row(l, `usdCyc('${k}',3)`, USM[usdC(k)])).join('')
-    + row('قائمة الفحص (البنود)', 'usdChkEd()', usdChkL().length + ' بنداً')
-    + row('استرجاع قائمة الفحص الافتراضية', "usdSet('chkL')")
-    + '<h3>التنبيهات</h3>'
-    + swRow('تحقق من شكل IMEI والبطاقة', "usdTog('vl')", usdC('vl'), 'تنبيه فقط، لا يمنع الحفظ')
-    + swRow('تنبيه IMEI مكرر', "usdTog('dup')", usdC('dup'))
-    + row('تنبيه البائع المتكرر: عدد الهواتف (0 = إيقاف)', "usdNum('rn','عدد الهواتف الذي يُنبَّه عنده')", usdC('rn') || 'متوقف')
-    + row('…خلال كم يوماً', "usdNum('rd','المدة بالأيام')", usdC('rd') + ' أيام')
-    + '<h3>الخصوصية والتعديل</h3>'
-    + swRow('ظهور المستعمل في البحث الموحّد والباركود (بعرض مختصر)', "usdTog('sr')", usdC('sr'))
-    + swRow('نسخ سعر الشراء إلى ملاحظة الهاتف عند الإدخال للمخزون', "usdTog('cn')", usdC('cn'), 'يراه كل من يفتح بطاقة الهاتف')
-    + row('مدة السماح بتعديل السجل (ساعات، 0 = بلا حد للمصرّح له ولا تعديل لغيره)', "usdNum('edh','ساعات التعديل')", usdC('edh') + ' ساعة')
-    + '<h3>الشاشة</h3>'
-    + swRow('شرائح الفلترة', "usdTog('fl')", usdC('fl'))
-    + swRow('شارة حالة السجل على البطاقة', "usdTog('st')", usdC('st'))
-    + row('الترتيب', "usdCyc('ds',2)", ['الأحدث أولاً', 'غير المُدخلة للمخزون أولاً'][usdC('ds')])
-    + swRow('زر «روپريز» في شاشة المستعمل', "usdTog('rb')", usdC('rb'))
-    + swRow('زر «+ شراء مستعمل» عند مسح IMEI غير مسجّل', "usdTog('bx')", usdC('bx'))
-    + '<h3>التقرير والرئيسية</h3>'
-    + swRow('سطر «لم يدخل المخزون» في تقرير المعلم', "usdTog('rp')", usdC('rp'))
-    + swRow('رقم التنبيه على بطاقة القسم في الرئيسية', "usdTog('hb')", usdC('hb'))
-    + row('يُعدّ معلّقاً إن مرّت عليه أقل من (أيام، 0 = بلا حد)', "usdNum('pdd','عدد الأيام')", usdC('pdd') ? usdC('pdd') + ' يوماً' : 'بلا حد')
-    + '<h3>الصور</h3>'
-    + row('دقة الصورة', 'usdPx()', usdC('px') + ' بكسل')
-    + row('مسح صور السجلات القديمة بعد', 'usdPimg()', usdC('pimg') ? usdC('pimg') + ' يوماً' : 'لا تُمسح')
-    + '<p class="m">الدقة الأعلى أوضح لقراءة رقم البطاقة لكنها تستهلك مساحة المزامنة أكثر. المسح يزيل الصورة فقط ويبقى السجل؛ وقد تكون الصورة مرجعك الوحيد لهوية البائع، فاختر مدة تناسب المحل.</p>'
-});
+function usdReset() {
+  if (!isAdmin()) return toast('للمدير فقط');
+  sure('إرجاع كل خيارات «شراء المستعمل» إلى الإعدادات الافتراضية؟', 'إرجاع').then(y => {
+    if (y) upd(() => { delete S.cfg.usd; if (typeof logAct == 'function') logAct('إعادة ضبط شراء المستعمل', 'الإعدادات الافتراضية'); });
+  });
+}
+VW.st_usd = () => {
+  const ed = isAdmin(), hasChkCustom = !!(S.cfg.usd && Array.isArray(S.cfg.usd.chkL)), hasAnyCustom = !!(S.cfg.usd && Object.keys(S.cfg.usd).length);
+  return {
+    t: 'خيارات شراء المستعمل',
+    h: (ed ? '<p class="m">اضغط على أي بند لتغييره؛ التغيير يصل كل الأجهزة. عرض بيانات البائعين (CIN والهاتف والسعر والصور) يُضبط من: المزيد ← الصلاحيات.</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+      + '<h3>ما يُطلب عند تسجيل الشراء</h3>'
+      + [['cin', 'رقم البطاقة الوطنية (CIN)'], ['imei', 'IMEI'], ['tel', 'هاتف البائع'], ['img', 'صورة البطاقة أو الهاتف'], ['chk', 'إكمال قائمة الفحص']].map(([k, l]) => row(l, `usdCyc('${k}',3)`, USM[usdC(k)])).join('')
+      + row('قائمة الفحص (البنود)', 'usdChkEd()', usdChkL().length + ' بنداً')
+      + (hasChkCustom ? row('استرجاع قائمة الفحص الافتراضية', "usdSet('chkL')") : '')
+      + '<h3>التنبيهات</h3>'
+      + swRow('تحقق من شكل IMEI والبطاقة', "usdTog('vl')", usdC('vl'), 'تنبيه فقط، لا يمنع الحفظ')
+      + swRow('تنبيه IMEI مكرر', "usdTog('dup')", usdC('dup'))
+      + row('تنبيه البائع المتكرر: عدد الهواتف (0 = إيقاف)', "usdNum('rn','عدد الهواتف الذي يُنبَّه عنده')", usdC('rn') || 'متوقف')
+      + row('…خلال كم يوماً', "usdNum('rd','المدة بالأيام')", usdC('rd') + ' أيام')
+      + '<h3>الخصوصية والتعديل</h3>'
+      + swRow('حصر «إدخال للمخزون» و«لن يدخل المخزون» بالمصرّح لهم بـ «شراء المستعمل» أو المدير', "usdTog('invA')", usdC('invA'))
+      + swRow('ظهور المستعمل في البحث الموحّد والباركود (بعرض مختصر)', "usdTog('sr')", usdC('sr'))
+      + swRow('نسخ سعر الشراء إلى ملاحظة الهاتف عند الإدخال للمخزون', "usdTog('cn')", usdC('cn'), 'يراه كل من يفتح بطاقة الهاتف')
+      + row('مدة السماح بتعديل السجل (ساعات، 0 = بلا حد للمصرّح له ولا تعديل لغيره)', "usdNum('edh','ساعات التعديل')", usdC('edh') + ' ساعة')
+      + '<h3>الشاشة</h3>'
+      + swRow('شرائح الفلترة', "usdTog('fl')", usdC('fl'))
+      + swRow('شارة حالة السجل على البطاقة', "usdTog('st')", usdC('st'))
+      + row('الترتيب', "usdCyc('ds',2)", ['الأحدث أولاً', 'غير المُدخلة للمخزون أولاً'][usdC('ds')])
+      + swRow('زر «روپريز» في شاشة المستعمل', "usdTog('rb')", usdC('rb'))
+      + swRow('زر «+ شراء مستعمل» عند مسح IMEI غير مسجّل', "usdTog('bx')", usdC('bx'))
+      + '<h3>التقرير والرئيسية</h3>'
+      + swRow('سطر «لم يدخل المخزون» في تقرير المعلم', "usdTog('rp')", usdC('rp'))
+      + swRow('رقم التنبيه على بطاقة القسم في الرئيسية', "usdTog('hb')", usdC('hb'))
+      + row('يُعدّ معلّقاً إن مرّت عليه أقل من (أيام، 0 = بلا حد)', "usdNum('pdd','عدد الأيام')", usdC('pdd') ? usdC('pdd') + ' يوماً' : 'بلا حد')
+      + '<h3>الصور</h3>'
+      + row('دقة الصورة', 'usdPx()', usdC('px') + ' بكسل')
+      + row('مسح صور السجلات القديمة بعد', 'usdPimg()', usdC('pimg') ? usdC('pimg') + ' يوماً' : 'لا تُمسح')
+      + '<p class="m">الدقة الأعلى أوضح لقراءة رقم البطاقة لكنها تستهلك مساحة المزامنة أكثر. المسح يزيل الصورة فقط ويبقى السجل؛ وقد تكون الصورة مرجعك الوحيد لهوية البائع، فاختر مدة تناسب المحل.</p>'
+      + (ed && hasAnyCustom ? '<button class="btn s" onclick="usdReset()">إرجاع إعدادات شراء المستعمل الافتراضية</button>' : '')
+  };
+};
 MORE.push({ g: 'sec', o: 45, l: 'شراء المستعمل', d: 'إلزامية الحقول وقائمة الفحص والتنبيهات والخصوصية والتقرير', fn: "go('st_usd')" });
 /* ---------- التسجيل في البحث والباركود ---------- */
 SRCH.push({ k: 'used', l: 'مستعمل', run: (n, Q) => usdC('sr') ? S.used.filter(u => usMatch(u, n, Q)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 20).map(usedMini) : [] });
-BCM.push(c => { const n = nz(c); if (!usdC('sr') || n.length < 6) return ''; return S.used.filter(u => u.imei && nz(u.imei).includes(n) && usState(u) != 'in').map(usedMini).join(''); });
+BCM.push(c => { const n = nz(c); if (usHid() || !usdC('sr') || n.length < 6) return ''; return S.used.filter(u => u.imei && String(u.imei).split(/[\s·,،]+/).map(nz).some(t => t && (t === n || (n.length >= 8 && t.includes(n)))) && usState(u) != 'in').map(usedMini).join(''); });
 function bcNewUs() { usAdd({ imei: BCODE }); }
-BCX.push(() => usdC('bx') ? `<button class="btn s sm" onclick="bcNewUs()">${I('cused')} + شراء مستعمل</button>` : '');
+BCX.push(() => !usHid() && usdC('bx') ? `<button class="btn s sm" onclick="bcNewUs()">${I('cused')} + شراء مستعمل</button>` : '');
