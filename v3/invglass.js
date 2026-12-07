@@ -299,17 +299,20 @@ function glAdd() {
 function glNext() {
   const n = $('gn').value.trim(); if (!n) return toast('اكتب اسم الموديل'); if (!GS.t.length) return toast('اختر نوع زجاج واحداً على الأقل');
   const o = gOf(n, FS.v.brand || '');
-  if (o) {   // الموديل مسجل: إن كان ينقصه النوع المختار نعرض تفعيله بدل الرفض
+  if (o) {   // الموديل مسجل: إن كان ينقصه النوع المختار نعرض تفعيله داخل النافذة نفسها
     const mm = o.models.find(x => nz(x) == nz(n)), miss = GS.t.filter(x => !gHas(o, mm, x));
     if (!miss.length) return toast('هذا الموديل مسجل بهذه الأنواع');
-    return sure('«' + mm + '» مسجل لكنه غير مفعّل لنوع: ' + miss.join('، ') + '. تفعيله الآن؟', 'تفعيل', false).then(y => {
-      if (!y) return;
-      glDo('تم تفعيل ' + miss.join('، ') + ' للموديل ' + mm, () => { glTySet(o, mm, [...S.tags.glass.filter(x => gHas(o, mm, x)), ...miss]); glGet(o.id, miss[0]); });
-      finish(null);
-    });
+    GS.o = o; GS.mm = mm; GS.miss = miss;
+    $('sh').innerHTML = `<div class="bar"></div><h3>«${esc(mm)}» مسجل مسبقاً</h3><p class="m">هذا الموديل مسجل لكنه غير مفعّل لنوع: <b>${esc(miss.join('، '))}</b>. تفعيله الآن؟</p><div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="glEnableMiss()">تفعيل</button></div>`;
+    return;
   }
   GS.n = n; GS.b = FS.v.brand || '';
   $('sh').innerHTML = `<div class="bar"></div><h3>«${esc(n)}» يطابق أي موديل؟</h3><label>ابحث بين الموديلات<input oninput="glS(this.value)"></label><div id="gl"></div><button class="btn s" onclick="glNew()">لا يطابق شيئاً (مجموعة جديدة)</button>`; glS('');
+}
+function glEnableMiss() {
+  const { o, mm, miss } = GS; if (!o || !mm || !miss) return finish(null);
+  glDo('تم تفعيل ' + miss.join('، ') + ' للموديل ' + mm, () => { glTySet(o, mm, [...S.tags.glass.filter(x => gHas(o, mm, x)), ...miss]); glGet(o.id, miss[0]); });
+  finish(null);
 }
 function glS(q) {
   const k = nz(q);
@@ -346,7 +349,7 @@ function glM(gid) {
       if (hasStk) reqChk(glReqT({ br: { [n]: v.b } }, n), 1);
       return;
     }
-    sure('«' + n + '» في مجموعة أخرى. دمج المجموعتين؟', 'دمج', false).then(y => { if (y) glDo('تم دمج المجموعتين', () => glMerge(g, o)); });
+    setTimeout(() => sure('«' + n + '» في مجموعة أخرى. دمج المجموعتين؟', 'دمج', false).then(y => { if (y) glDo('تم دمج المجموعتين', () => glMerge(g, o)); }), 260);
   });
   chipsR(); glTyR();
 }
@@ -376,7 +379,7 @@ function glRm(gid) {
     : ask('حذف موديل من المجموعة', [{ k: 'm', l: 'الموديل', t: 'sel', o: g.models, v: g.models[0] }], 'حذف', true);
   pick.then(v => {
     if (!v) return; if (!can('del')) return toast('الحذف للمدير فقط');
-    sure('حذف «' + v.m + '»' + (g.models.length === 1 ? ' مع مخزونه' : '') + ' ؟', 'حذف').then(y => {
+    setTimeout(() => sure('حذف «' + v.m + '»' + (g.models.length === 1 ? ' مع مخزونه' : '') + ' ؟', 'حذف').then(y => {
       if (!y) return;
       commit('تم حذف الموديل', () => {
         const oldItems = S.items.filter(i => i.sec == 'glass' && i.gid == gid).map(i => JSON.parse(JSON.stringify(i))), tyM = g.ty && g.ty[v.m], brM = g.br && g.br[v.m];
@@ -390,7 +393,7 @@ function glRm(gid) {
         if (last) { S.gg = S.gg.filter(x => x != g); S.items = S.items.filter(i => !(i.sec == 'glass' && i.gid == gid)); }
         else { S.items = S.items.filter(i => !(i.sec == 'glass' && i.gid == gid && !gShow(g, i.ty))); }
       });
-    });
+    }), 260);
   });
 }
 const gl2 = i => { const g = S.gg.find(x => x.id == i.gid); return g ? `<div class="card"><b>زجاج <bdi>${esc(i.ty)}</bdi>: ${glModsH(gMods(g, i.ty))}</b><div class="m">المجموع <bdi class="ltr">${gEst(i, g) ? '≈' : ''}${gTot(i, g)}</bdi> · آخر تأكيد ${agoTxt(cfTime(i))}</div></div>` : ''; };
@@ -481,7 +484,7 @@ function glTyEdDone(m) {
       S.tags.glass.forEach(t => { if ((m[x] || []).includes(t)) return; const i = gitem(g.id, t); if (i) { if (i.stock) delete i.stock[x]; if (i.lv) delete i.lv[x]; } });
     });
   });
-  if (lost.length) sure('سيُحذف مخزون: ' + lost.join('، ') + ' — متابعة؟', 'حفظ', true).then(y => { if (y) apply(); }); else apply();
+  if (lost.length) setTimeout(() => sure('سيُحذف مخزون: ' + lost.join('، ') + ' — متابعة؟', 'حفظ', true).then(y => { if (y) apply(); }), 260); else apply();
 }
 /* تفصيل الموديلات الناقصة داخل المجموعة لسطر تقرير المعلم */
 function glBrk(i, g, ty) {

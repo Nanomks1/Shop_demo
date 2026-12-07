@@ -167,6 +167,8 @@ function rc(r) {
   const i = r.id, im = rImg(r), wi = warInfo(r), slow = isSlowRp(r), late = w > lim('rpLate'), stB = rpStInfo(r);
   const bCls = late || (r.st == 'rd' && (r.res == 'fail' || r.res == 'ref')) ? 'rp-late' : r.st == 'rd' && r.res == 'ok' ? 'rp-ok' : slow ? 'rp-warn' : r.st == 'in' ? 'rp-in' : '';
   const oDebts = r.st != 'dn' ? rpDebts(r.tel, r.name) : [], oSum = oDebts.length ? rpDebtSum(oDebts) : 0;
+  const uNow = typeof meU == 'function' ? meU() : null;
+  const canGoDbt = !(uNow && (uNow.lite || (Array.isArray(uNow.hs) && uNow.hs.includes('dbt'))));
   const retB = r.ret ? `<span class="rp-badge ret">راجع${r.ret > 1 ? ' ' + r.ret : ''}</span>` : '';
   const prHtml = r.cap
     ? `<div class="rp-pr-col">${prBadge(r.cap)}${r.dep ? `<small class="rp-dep">عربون ${esc(dh(r.dep))}</small>` : ''}</div>`
@@ -216,7 +218,7 @@ function rc(r) {
     + (noteTxt ? `<div class="rnote" onclick="rNote('${i}')" title="اضغط لتعديل الملاحظة">${I('chat')}<span>${esc(noteTxt)}</span></div>` : '')
     + (r.st == 'dn' && r.dnote ? `<div class="m">ملاحظة التسليم: ${esc(r.dnote)}</div>` : '')
     + (typeof dbtRp == 'function' ? dbtRp(r) : '')
-    + (oSum > 0 ? `<div class="rs rp-click" onclick="go('dbt')">${I('alert')} تنبيه: على هذا الزبون دين مفتوح (${oSum} درهم)</div>` : '')
+    + (oSum > 0 ? `<div class="rs${canGoDbt ? ' rp-click' : ''}"${canGoDbt ? ' onclick="go(\'dbt\')"' : ''}>${I('alert')} تنبيه: على هذا الزبون دين مفتوح (${oSum} درهم)</div>` : '')
     + actsRow + `</div>`;
 }
 const rpGo = (fn, id, arg2) => { finish(null); setTimeout(() => window[fn](id, arg2), 380); };

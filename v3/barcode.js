@@ -6,11 +6,13 @@
 let BS = null, BI = 0, BCODE = '', BDP = null, BC_AC = null, BC_LAST = { c: '', t: 0 };
 let BC_RUN = 0, BC_CB = null, BC_CONT = null, BC_TORCH = 0, BC_IN_RUN = 0;
 const BCX = [], BCM = [];   // ملف الصيانة والمستعمل يضيفان أزراراً (BCX) ونتائج مطابقة (BCM)
-const BCXD = { qs: 'e', camCol: 1 };
+const BCXD = { qs: 'e', camCol: 1, add: 'e' };
 const BC_QS_LBL = { e: 'متاح للجميع', a: 'للمدير فقط', o: 'مخفي' };
 const BC_SND_LBL = { all: 'صوت + اهتزاز', vib: 'اهتزاز فقط', off: 'صامت' };
 const bcx = k => { const o = typeof S != 'undefined' && S && S.cfg && S.cfg.bcx; return !o || o[k] === undefined ? BCXD[k] : o[k]; };
 const bcQsAllowed = () => { const m = bcx('qs'); return m == 'e' || (m == 'a' && isAdmin()); };
+const bcAddAllowed = () => { const m = bcx('add'); return m == 'e' || (m == 'a' && isAdmin()); };
+const bcUHs = () => (typeof meU == 'function' && meU() && Array.isArray(meU().hs)) ? meU().hs : [];
 const bcQOn = () => bcQsAllowed() && typeof bcQ == 'function' && bcQ();
 function bcSndMode() { try { const v = localStorage.getItem('shopBcSnd'); return v == 'vib' || v == 'off' ? v : 'all'; } catch (e) { return 'all'; } }
 function bcAudioWarm() {
@@ -71,10 +73,10 @@ function camErr(e) {   // سبب فشل الكاميرا بكلام مفهوم
 }
 const isImei = c => /^\d{14,17}$/.test(dg(c || '').trim());
 function bcFindItems(code) {
-  const bc = dg(code || '').trim(), nc = nz(bc);
+  const bc = dg(code || '').trim(), nc = nz(bc), hs = bcUHs();
   if (!bc) return [];
   return S.items.filter(i => {
-    if (i.sec == 'glass' || i.sold) return false;
+    if (i.sec == 'glass' || i.sold || hs.includes(i.sec)) return false;
     if (i.code && dg(i.code).trim() === bc) return true;
     if (nc.length >= 6 && i.imei) {
       const toks = String(i.imei).split(/[\s·,،]+/).map(nz).filter(Boolean);
@@ -291,10 +293,16 @@ function bcResHtml(code) {
     const cards = m.map(i => itemCard(i) + (i.code && dg(i.code).trim() === dg(BCODE).trim() ? `<div class="bc-ul-row"><button type="button" class="tag" onclick="bcUnlink('${i.id}')">فك ربط هذا الباركود</button></div>` : '')).join('');
     return hdr + cards + x;
   }
-  const im = isImei(BCODE), B = (fn, ic2, l, p) => `<button class="btn ${p ? '' : 's'} sm" onclick="${fn}()">${I(ic2)} ${l}</button>`;
-  return hdr + `<div class="card"><div class="m">${im ? 'رقم IMEI غير مسجل' : 'باركود غير مسجل'}: <bdi><b>${esc(BCODE)}</b></bdi></div><div class="m">اختر ما تريد فعله بهذا الرمز:</div><div class="sub">`
-    + (im ? B('bcNewPh', 'mobile', '+ هاتف جديد', 1) + B('bcNewAcc', 'plug', '+ إكسسوار') + B('bcNewCs', 'box', '+ بوشيط') : B('bcNewAcc', 'plug', '+ إكسسوار جديد', 1) + B('bcNewCs', 'box', '+ بوشيط جديد', 1) + B('bcNewPh', 'mobile', '+ هاتف جديد'))
-    + BCX.map(f => f(BCODE, im)).join('') + `</div><button class="btn s sm bc-link-btn" onclick="bcLink()">ربطه بصنف موجود في المخزون</button></div>`;
+  const im = isImei(BCODE), hs = bcUHs(), canAdd = bcAddAllowed(), B = (fn, ic2, l, p) => `<button class="btn ${p ? '' : 's'} sm" onclick="${fn}()">${I(ic2)} ${l}</button>`;
+  const addBtns = canAdd
+    ? (im
+      ? (!hs.includes('phones') ? B('bcNewPh', 'mobile', '+ هاتف جديد', 1) : '') + (!hs.includes('acc') ? B('bcNewAcc', 'plug', '+ إكسسوار') : '') + (!hs.includes('case') ? B('bcNewCs', 'box', '+ بوشيط') : '')
+      : (!hs.includes('acc') ? B('bcNewAcc', 'plug', '+ إكسسوار جديد', 1) : '') + (!hs.includes('case') ? B('bcNewCs', 'box', '+ بوشيط جديد', 1) : '') + (!hs.includes('phones') ? B('bcNewPh', 'mobile', '+ هاتف جديد') : ''))
+    : '';
+  const extraBtns = BCX.map(f => f(BCODE, im)).join('');
+  const hasLink = ['phones', 'case', 'acc'].some(k => !hs.includes(k));
+  const actsHtml = (addBtns || extraBtns) ? `<div class="m">اختر ما تريد فعله بهذا الرمز:</div><div class="sub">${addBtns}${extraBtns}</div>` : (!hasLink ? '<div class="m">هذا الرمز غير مسجل في الأقسام المتاحة لك.</div>' : '');
+  return hdr + `<div class="card"><div class="m">${im ? 'رقم IMEI غير مسجل' : 'باركود غير مسجل'}: <bdi><b>${esc(BCODE)}</b></bdi></div>${actsHtml}${hasLink ? '<button class="btn s sm bc-link-btn" onclick="bcLink()">ربطه بصنف موجود في المخزون</button>' : ''}</div>`;
 }
 function bcHome() {
   bcScan(c => {
@@ -342,13 +350,13 @@ function bcHome() {
     return false;   // باركود غير مسجل أو له عدة نتائج: نخرج من الكاميرا لعرض الخيارات
   });
 }
-function bcNewPh() { const rec = { imei: isImei(BCODE) ? BCODE : '', code: isImei(BCODE) ? '' : BCODE, cnt: 1 }; $('sh').innerHTML = ''; sheetOpen(v => phDone(v, rec)); phForm(rec); }
-function bcNewAcc() { const rec = { code: BCODE }; $('sh').innerHTML = ''; sheetOpen(v => acDone(v, rec)); acForm(rec); }
-function bcNewCs() { CSCODE = BCODE; csAdd(); }
+function bcNewPh() { if (!bcAddAllowed()) return toast('غير متاح لك'); const rec = { imei: isImei(BCODE) ? BCODE : '', code: isImei(BCODE) ? '' : BCODE, cnt: 1 }; $('sh').innerHTML = ''; sheetOpen(v => phDone(v, rec)); phForm(rec); }
+function bcNewAcc() { if (!bcAddAllowed()) return toast('غير متاح لك'); const rec = { code: BCODE }; $('sh').innerHTML = ''; sheetOpen(v => acDone(v, rec)); acForm(rec); }
+function bcNewCs() { if (!bcAddAllowed()) return toast('غير متاح لك'); CSCODE = BCODE; csAdd(); }
 function bcLink() { $('sh').innerHTML = '<div class="bar"></div><h3>ربط الرمز بعنصر</h3><label>ابحث عن العنصر<input oninput="bcF(this.value)"></label><div id="pr"></div><button class="btn s" onclick="finish(null)">إلغاء</button>'; sheetOpen(() => { }); bcF(''); }
 function bcF(q) {
-  const n = nz(q);
-  const L = S.items.filter(i => i.sec != 'glass' && !i.sold && (!n || nzHit(nzOf(i, nzText), q, n))).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 10);
+  const n = nz(q), hs = bcUHs();
+  const L = S.items.filter(i => i.sec != 'glass' && !i.sold && !hs.includes(i.sec) && (!n || nzHit(nzOf(i, nzText), q, n))).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 10);
   $('pr').innerHTML = L.map(i => `<button class="card row2" onclick="bcSet('${i.id}')"><b>${esc(bcLbl(i))}</b></button>`).join('') || '<p class="m">لا توجد أصناف مطابقة</p>';
 }
 function bcSet(id) {
@@ -387,6 +395,11 @@ function bcQsSet() {
   const ord = ['e', 'a', 'o'], nx = ord[(ord.indexOf(bcx('qs')) + 1) % ord.length];
   upd(() => { S.cfg.bcx = { ...(S.cfg.bcx || {}), qs: nx }; if (nx == 'o') delete S.cfg.bcQuick; });
 }
+function bcAddSet() {
+  if (!isAdmin()) return toast('للمدير فقط');
+  const ord = ['e', 'a', 'o'], nx = ord[(ord.indexOf(bcx('add')) + 1) % ord.length];
+  upd(() => { S.cfg.bcx = { ...(S.cfg.bcx || {}), add: nx }; });
+}
 function bcCamColTog() {
   if (!isAdmin()) return toast('للمدير فقط');
   upd(() => { S.cfg.bcx = { ...(S.cfg.bcx || {}), camCol: bcx('camCol') ? 0 : 1 }; });
@@ -399,12 +412,14 @@ function bcSndSet() {
 }
 VW.st_bc = () => ({
   t: 'الباركود والألوان',
-  h: '<p class="m">تحكم المدير بصلاحية البيع السريع والتقاط اللون بالكاميرا (يتزامن على كل الأجهزة)، وضبط صوت المسح لهذا الهاتف.</p>'
+  h: '<p class="m">تحكم المدير بصلاحية البيع السريع وإنشاء الأصناف من الباركود والتقاط اللون بالكاميرا (يتزامن على كل الأجهزة)، وضبط صوت المسح لهذا الهاتف.</p>'
     + '<h3>البيع السريع (−1)</h3>'
     + row('صلاحية استخدام «البيع السريع (−1)»', 'bcQsSet()', BC_QS_LBL[bcx('qs')] || BC_QS_LBL.e)
+    + '<h3>إضافة أصناف جديدة من الباركود</h3>'
+    + row('صلاحية «+ هاتف / إكسسوار / بوشيط» عند مسح رمز غير مسجل', 'bcAddSet()', BC_QS_LBL[bcx('add')] || BC_QS_LBL.e)
     + '<h3>التقاط اللون</h3>'
     + swRow('زر «من الصورة» لاختيار لون الهاتف والبوشيط', 'bcCamColTog()', !!bcx('camCol'), 'يظهر بجانب أزرار الألوان عند إضافة أو تعديل صنف')
     + '<h3>صوت واهتزاز المسح (هذا الجهاز فقط)</h3>'
     + row('التنبيه عند التقاط باركود', 'bcSndSet()', BC_SND_LBL[bcSndMode()])
 });
-MORE.push({ g: 'work', o: 45, ao: 1, adv: 1, l: 'الباركود والألوان', d: 'صلاحية البيع السريع، صوت المسح، وزر التقاط اللون من الكاميرا', fn: "go('st_bc')", n: () => BC_QS_LBL[bcx('qs')] });
+MORE.push({ g: 'work', o: 45, ao: 1, adv: 1, l: 'الباركود والألوان', d: 'صلاحية البيع السريع والإنشاء، صوت المسح، وزر التقاط اللون من الكاميرا', fn: "go('st_bc')", n: () => BC_QS_LBL[bcx('qs')] });

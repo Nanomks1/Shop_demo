@@ -407,7 +407,20 @@ function limEd(k) {
   });
 }
 /* ---------- الوسوم ---------- */
-VW.st_tags = () => !can('tags') ? { t: 'الوسوم', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' } : ({ t: 'الوسوم', h: Object.keys(TG).map(g => row(TG[g], `go('st_tg',{g:'${g}'})`, (S.tags[g] || []).length)).join('') });
+VW.st_tags = () => {
+  if (!can('tags')) return { t: 'الوسوم', h: '<p class="m">هذه الصفحة للمدير أو المصرّح لهم بإدارة الوسوم فقط.</p>' };
+  const hs = isAdmin() ? [] : hmUHs();
+  const secOf = {
+    brand: ['phones', 'glass', 'case', 'rp', 'usd'], color: ['phones', 'case'],
+    cap: ['phones'], ram: ['phones'], kind: ['acc'], conn: ['acc'], tier: ['acc'], pw: ['acc'],
+    glass: ['glass'], fault: ['rp'], rpchk: ['rp']
+  };
+  const keys = Object.keys(TG).filter(g => !secOf[g] || secOf[g].some(s => !hs.includes(s)));
+  return {
+    t: 'الوسوم',
+    h: keys.map(g => row(TG[g], `go('st_tg',{g:'${g}'})`, (S.tags[g] || []).length)).join('') || emptyBox('لا توجد وسوم متاحة لصلاحياتك')
+  };
+};
 function tgAdd(g) {
   if (!can('tags')) return toast('للمدير فقط');
   ask('وسم جديد: ' + TG[g], [{ k: 't', l: 'الاسم' }]).then(v => {

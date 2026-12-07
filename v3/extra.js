@@ -87,7 +87,7 @@ async function dbtSave(rec, v) {
   if (!v) return;
   v = dbtClean(v);
   const bad = dbtBad(v);
-  if (bad) { toast(bad); return dbtSave(rec, await dbtForm({ ...rec, ...v })); }
+  if (bad) { toast(bad); await new Promise(r => setTimeout(r, 240)); return dbtSave(rec, await dbtForm({ ...rec, ...v })); }
   const amt = dbtNumStr(v.amt);
   if (rec.rp) {
     const r = S.rp.find(x => x.id == rec.rp);
@@ -116,7 +116,7 @@ async function dbtEd(id) {
   while (v) {
     v = dbtClean(v);
     const bad = dbtBad(v); if (!bad) break;
-    toast(bad); v = await dbtForm(v, 'تعديل الدين');
+    toast(bad); await new Promise(r => setTimeout(r, 240)); v = await dbtForm(v, 'تعديل الدين');
   }
   if (!v) return;
   const d = S.debt.find(x => x.id == id);
@@ -228,7 +228,7 @@ function dbtPayDel(id, k) {
     if (dRem(d) > 0) delete d.paid;
     if (typeof logAct == 'function') logAct('حذف دفعة دين', logLbl('debt', '') + ': ' + xn(p[1]) + ' درهم');
     save(); render();
-    toast('حُذفت الدفعة', () => { const cur = S.debt.find(x => x.id == id); if (cur) { Object.keys(cur).forEach(x => delete x[x]); Object.assign(cur, JSON.parse(b)); } });
+    toast('حُذفت الدفعة', () => { const cur = S.debt.find(x => x.id == id); if (cur) { Object.keys(cur).forEach(x => delete cur[x]); Object.assign(cur, JSON.parse(b)); } });
     setTimeout(() => dbtOpen(id), 260);
   });
 }

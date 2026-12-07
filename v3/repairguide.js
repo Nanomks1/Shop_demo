@@ -202,8 +202,8 @@ async function rq(pre) {
     const r = await rqForm(v, 'تسجيل طلب زبون (سأل ولم نجد)');
     if (!r) return;
     v = { t: r.t.trim(), cn: r.cn.trim(), tel: r.tel.trim() };
-    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); continue; }
-    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); continue; }
+    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); await new Promise(x => setTimeout(x, 240)); continue; }
+    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); await new Promise(x => setTimeout(x, 240)); continue; }
     break;
   }
   const tel = rqPh(v.tel);
@@ -232,8 +232,8 @@ async function rqEd(id) {
     const r = await p;
     if (!r) return;
     v = { t: r.t.trim(), cn: r.cn.trim(), tel: r.tel.trim(), cnt: (r.cnt != null ? r.cnt : v.cnt).trim() };
-    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); continue; }
-    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); continue; }
+    if (!v.t) { toast('اكتب اسم السلعة المطلوبة'); await new Promise(x => setTimeout(x, 240)); continue; }
+    if (v.tel && rqPh(v.tel).length < 8) { toast('رقم الهاتف غير صالح (8 أرقام على الأقل)'); await new Promise(x => setTimeout(x, 240)); continue; }
     break;
   }
   const live = S.req.find(x => x.id == id);
@@ -279,7 +279,7 @@ function rqWA(id) {
     ? waMsg('req', { الطلب: g.item || 'السلعة المطلوبة' })
     : `مرحباً، بخصوص طلبك (${g.item || 'السلعة المطلوبة'}) فقد توفرت لدينا في ${shopName()}. مرحباً بك!`;
   if (!q.nt) { q.nt = Date.now(); q.nb = S.me; }
-  save();
+  save(); render();
   if (typeof stFlush == 'function') stFlush();
   location.href = 'https://wa.me/' + wph + '?text=' + encodeURIComponent(msg);
 }
@@ -324,7 +324,7 @@ VW.req = () => {
     t: 'طلبات الزبائن',
     h: (isAdmin() ? `<div class="pair-grid"><button class="btn" onclick="rq()">+ تسجيل طلب زبون</button><button class="btn s" onclick="go('st_req')">${I('sl')} إعدادات الطلبات</button></div>` : `<button class="btn" onclick="rq()">+ تسجيل طلب زبون (سأل ولم نجد)</button>`)
       + `<div class="m rq-sum">الكل: <b>${A.length}</b> · بانتظار الإبلاغ: <b>${live}</b> · أُبلغوا: <b>${nt}</b></div>`
-      + `<div class="q-wrap"><input id="rq_q" placeholder="ابحث في الطلبات: سلعة، اسم، أو رقم..." value="${esc(V.q || '')}" oninput="V.q=this.value;V.rqlim=40;rqF()"><button id="rq_q_clr" type="button" class="q-clr" ${V.q ? '' : 'hidden'} onclick="rqClrQ()" aria-label="مسح البحث">✕</button></div>`
+      + `<div class="q-wrap"><input id="rq_q" placeholder="ابحث في الطلبات: سلعة، اسم، أو رقم..." value="${esc(V.q || '')}" oninput="V.q=this.value;V.rlim=40;rqF()"><button id="rq_q_clr" type="button" class="q-clr" ${V.q ? '' : 'hidden'} onclick="rqClrQ()" aria-label="مسح البحث">✕</button></div>`
       + `<div class="sec-panel dbt-tabs"><div class="sec-tags">${chip('a', 'الكل', A.length)}${chip('w', 'بانتظار الإبلاغ', waitN)}${chip('t', 'برقم هاتف', telN)}${chip('n', 'أُبلغوا', nt)}</div></div>`
       + `<div id="rql">${rqList()}</div>`
   };

@@ -253,7 +253,10 @@ async function usCommit(rec, v) {
   if (usdC('dup') && v.imei && (isNew || v.imei != live.imei)) { const d = usDup(v.imei, live && live.id); if (d) warn.push('رقم IMEI موجود مسبقاً في ' + d); }
   const rn = usdC('rn');
   if (isNew && rn) { const rc = usdRepeat(v, ''); if (rc + 1 >= rn) warn.push('البائع نفسه سجّل ' + arCnt(rc, 'هاتف', 'هاتفين', 'هواتف', 'هاتفاً') + ' خلال ' + arCnt(usdC('rd'), 'يوم', 'يومين', 'أيام', 'يوماً') + ': هذا الهاتف رقم ' + (rc + 1)); }
-  if (warn.length && !(await usdWarn(warn))) return back();
+  if (warn.length) {
+    await new Promise(r => setTimeout(r, 240));
+    if (!(await usdWarn(warn))) return back();
+  }
   if (live) {
     commit('تم التعديل', () => {
       if (!v.img && IMG[live.id]) delImg(live.id);

@@ -196,7 +196,17 @@ const phRsDet = x => {
   const L = phx('rd') ? rsL(x) : []; if (!L.length) return '';
   return `<div class="cs-nt m">${L.map(r => esc(r.n) + ' × ' + (+r.q || 1) + (r.p ? ' · <a href="tel:' + esc(String(r.p).replace(/[^\d+]/g, '')) + '"><bdi>' + esc(r.p) + '</bdi></a>' : '') + (rsDays(r) >= 1 ? ' · منذ ' + rsDays(r) + ' يوم' + (lim('rsd') > 0 && rsDays(r) >= lim('rsd') ? ' ⚠' : '') : '')).join('<br>')}<br><button class="btn s sm" onclick="phGo('phRs','${x.id}')">تسليم / إلغاء الحجز</button></div>`;
 };
-const phGo = (f, id) => { finish(null); setTimeout(() => window[f](id), 380); };
+const phGo = (f, id) => {
+  const rq = RQQ.splice(0);
+  finish(null);
+  setTimeout(() => {
+    window[f](id);
+    if (rq.length) {
+      if (SH) rq.forEach(t => { if (!RQQ.includes(t)) RQQ.push(t); });
+      else { const first = rq.shift(); rq.forEach(t => { if (!RQQ.includes(t)) RQQ.push(t); }); reqChk(first, 0); }
+    }
+  }, 450);
+};
 function phOpen(id) {
   const i = find(id); if (!i) return;
   phSheetR(id); sheetOpen(() => { });
