@@ -154,6 +154,7 @@ VW.st_dbt = () => ({
 /* مفتاح إعداد عام: الافتراضي مفعّل، والصفر يوقفه */
 function asTogCfg(k) { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg[k] = S.cfg[k] === 0 ? 1 : 0; }); }
 function asDbtSo() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbs = { n: 'o', o: 'a', a: 'n' }[S.cfg.dbs || 'n']; }); }
+function asReqDelTog() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.rqd = S.cfg.rqd ? 0 : 1; }); }
 /* ---------- طلبات الزبائن ---------- */
 VW.st_req = () => ({
   t: 'طلبات الزبائن',
@@ -163,6 +164,7 @@ VW.st_req = () => ({
     + swRow('تنبيه عند وصول سلعة مطلوبة', "asTogCfg('rqp')", S.cfg.rqp !== 0, 'نافذة تظهر عند إضافة سلعة تطابق طلباً')
     + swRow('تلميح «متوفرة أصلاً» أثناء كتابة الطلب', "asTogCfg('rqa')", S.cfg.rqa !== 0)
     + swRow('دمج الطلبات المتكررة بلا هاتف في بطاقة واحدة (×عدد)', "asTogCfg('rqm')", S.cfg.rqm !== 0, 'الطلب الذي له هاتف أو اسم يبقى مستقلاً ليُبلَّغ صاحبه')
+    + swRow('حصر مسح الطلبات بمن له صلاحية الحذف فقط', 'asReqDelTog()', !!S.cfg.rqd, 'عند التفعيل يكتفي الباقون بزر «أُبلغ» دون مسح الطلب')
 });
 function asDbtPd() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbp = dbtPd() ? 0 : 1; }); }
 /* ---------- 3. قاموس البحث والمترادفات ---------- */
