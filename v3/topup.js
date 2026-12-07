@@ -9,7 +9,7 @@
   const OPS = ['IAM', 'ORANGE', 'INWI'];
   const DEF_CARDS = [5, 10, 20, 50], PH = [1];
   const D0 = { bo: 30, br: 10, cl: { 5: 3, 10: 3, 20: 3, 50: 3 }, rh: 10, cap: 0, rm: 1 };
-  const TPXD = { un: 1, sum: 1, dc: 1, tm: 1, jl: 0, rem: 1, ao: 1, by: 1, wu: 1 };
+  const TPXD = { un: 1, sum: 1, dc: 1, tm: 1, jl: 0, rem: 1, ao: 1, by: 1, wu: 1, cmA: 0, capH: 0 };
   const TPXL = [
     ['un', 'شريط «تراجع» بعد كل ضغطة − / + في البطاقات'],
     ['sum', 'إظهار بطاقة الحساب والمجموع الكامل في شاشة التعبئة'],
@@ -19,7 +19,9 @@
     ['rem', 'تسجيل الباقي تلقائياً كتزويد خارجي عند الخصم الجزئي من الصندوق'],
     ['ao', 'حذف حركات المعلم للمدير فقط'],
     ['by', 'إظهار اسم صاحب الحركة ووقتها في سطرها'],
-    ['wu', 'تنبيه قبل تزويد فئة بطاقات «غير مسجّلة» (يُعتبر مخزونها السابق 0)']
+    ['wu', 'تنبيه قبل تزويد فئة بطاقات «غير مسجّلة» (يُعتبر مخزونها السابق 0)'],
+    ['cmA', 'حصر تسجيل «حركة معلم (سحب / إضافة)» بالمدير فقط'],
+    ['capH', 'إخفاء رأس المال المرجعي ومقارنة التوازن عن الموظفين (يرون المجموع فقط)']
   ];
   const T = () => (S.tp = S.tp || []);
   const rnd2 = x => Math.round((+x || 0) * 100) / 100;
@@ -32,6 +34,7 @@
     const a = cf().cards;
     return Array.isArray(a) && a.length ? [...new Set(a.map(x => Math.round(+x)).filter(x => x > 0))].sort((x, y) => x - y) : DEF_CARDS;
   };
+  const phOn = op => !cf().off[op + '_p'];
   const cardOn = (op, n) => !cf().off[op + '_' + n];
   const cardLim = n => { const l = cf().cl[n]; return l != null ? l : 3; };
   const okE = () => isAdmin() || !S.users.length;
@@ -43,16 +46,21 @@
   const cashVal = () => { const r = cashRec(); return r && r.val != null ? rnd2(r.val) : null; };
   const isToday = t => !!t && new Date(t).toDateString() == new Date().toDateString();
   const noteRec = () => { const r = recId('tp_note'); return r && r.val && isToday(r.at) ? r : null; };
-  const adjRec = () => { const r = recId('tp_adj'); return r && Array.isArray(r.list) && isToday(r.at) ? r : null; };
-  const adjList = () => (adjRec() || {}).list || [];
+  const adjList = () => {
+    const out = [], leg = recId('tp_adj');
+    if (leg && Array.isArray(leg.list) && isToday(leg.at)) leg.list.forEach(m => { if (m) out.push(m); });
+    T().forEach(r => { if (r && r.k == 'a' && r.id != 'tp_adj' && isToday(r.t || r.at)) out.push(r); });
+    return out.sort((a, b) => (a.t || 0) - (b.t || 0));
+  };
   const adjWho = m => tpx('by') ? [m.by, m.t ? hm(m.t) : ''].filter(Boolean).join(' · ') : '';
   const adjDelOk = () => !tpx('ao') || okE();
   const num = (s, isInt) => {
-    s = dg(s).trim().replace(',', '.');
-    if (!s) return null;
-    if (isInt) { const d = s.replace(/\D/g, ''); return d ? parseInt(d, 10) : null; }
+    let t = dg(s || '').replace(/[٬\s]/g, '').replace(/٫/g, '.');
+    if (!t) return null;
+    if (isInt) { const d = t.replace(/\D/g, ''); return d ? parseInt(d, 10) : null; }
+    t = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
     let seen = 0, out = '';
-    for (const ch of s) {
+    for (const ch of t) {
       if (ch >= '0' && ch <= '9') out += ch;
       else if (ch == '.' && !seen) { seen = 1; out += '.'; }
     }
@@ -71,27 +79,32 @@
   const each = fn => {
     const cs = cardsList();
     OPS.forEach(op => {
-      PH.forEach(n => fn(op, 'p', n, stP(val(op, 'p', n))));
+      if (phOn(op)) PH.forEach(n => fn(op, 'p', n, stP(val(op, 'p', n))));
       cs.forEach(n => { if (cardOn(op, n)) fn(op, 'c', n, stC(n, val(op, 'c', n))); });
     });
   };
   const tally = () => { const t = { r: 0, y: 0, g: 0, u: 0 }; each((a, b, c, s) => t[s]++); return t; };
-  const phDone = () => { let n = 0; OPS.forEach(op => PH.forEach(p => { const r = rec(op, 'p', p); if (r && r.val != null && isToday(r.at)) n++; })); return n; };
-  const lastPh = () => T().filter(r => r.k == 'p' && r.at).sort((a, b) => b.at - a.at)[0];
+  const phTot = () => OPS.filter(phOn).length * PH.length;
+  const phDone = () => { let n = 0; OPS.forEach(op => { if (phOn(op)) PH.forEach(p => { const r = rec(op, 'p', p); if (r && r.val != null && isToday(r.at)) n++; }); }); return n; };
+  const lastPh = () => T().filter(r => r.k == 'p' && phOn(r.op) && r.at).sort((a, b) => b.at - a.at)[0];
   let svT = 0;
   function putRaw(id, op, k, n, v, now) {
     let r = recId(id);
     if (!r) { r = { id, op, k, n }; T().push(r); }
-    r.val = v; delete r.est; r.at = r.cf = Date.now(); r.by = S.me || '';
+    r.val = v; delete r.est; r.at = r.cf = Date.now(); r.by = r.cfb = S.me || '';
     clearTimeout(svT);
     if (now) { svT = 0; save(); }
     else svT = setTimeout(() => { svT = 0; save(); }, 150);
   }
   const put = (op, k, n, v, now) => putRaw(rid(op, k, n), op, k, n, v, now);
-  function putAdj(list, now = true) {
-    let r = recId('tp_adj');
-    if (!r) { r = { id: 'tp_adj', op: '', k: 'a', n: 0, list: [] }; T().push(r); }
-    r.list = list; r.at = r.cf = Date.now(); r.by = S.me || '';
+  function pruneOldAdj() {
+    const cut = Date.now() - 3 * 864e5;
+    S.tp = T().filter(r => !(r && r.k == 'a' && ((r.id == 'tp_adj' && (r.at || 0) < cut) || (r.id != 'tp_adj' && (r.t || r.at || 0) < cut))));
+  }
+  function addAdj(item, now = true) {
+    pruneOldAdj();
+    const id = 'tp_a_' + uid(), ts = Date.now();
+    T().push({ id, op: '', k: 'a', n: 0, ...item, t: item.t || ts, at: ts, cf: ts, by: item.by || S.me || '' });
     clearTimeout(svT);
     if (now) { svT = 0; save(); }
     else svT = setTimeout(() => { svT = 0; save(); }, 150);
@@ -122,8 +135,8 @@
         if (v == null) cm++;
         else cSum = rnd2(cSum + v * n);
       });
-      const pr = rec(op, 'p', 1), pv = pr && pr.val != null ? rnd2(pr.val) : null;
-      const pm = pv == null ? 1 : 0, po = pv != null && !isToday(pr.at) ? 1 : 0;
+      const hasPh = phOn(op), pr = hasPh ? rec(op, 'p', 1) : null, pv = pr && pr.val != null ? rnd2(pr.val) : null;
+      const pm = hasPh && pv == null ? 1 : 0, po = hasPh && pv != null && !isToday(pr.at) ? 1 : 0;
       byOp[op] = { cardsSum: cSum, phSum: pv || 0, phVal: pv, total: rnd2(cSum + (pv || 0)), cardsMiss: cm, phMiss: pm, phOld: po };
       cardsTot = rnd2(cardsTot + cSum); phonesTot = rnd2(phonesTot + (pv || 0));
       missCards += cm; missPh += pm; oldPh += po;
@@ -149,9 +162,9 @@
     };
   }
   window.tpSummary = () => {
-    const t = tally(), done = phDone(), tot = OPS.length * PH.length, c = calc(), nr = noteRec();
+    const t = tally(), done = phDone(), tot = phTot(), c = calc(), nr = noteRec();
     return {
-      u: t.u, done, tot, stalePh: done < tot,
+      u: t.u, done, tot, stalePh: tot > 0 && done < tot,
       cardsTot: c.cardsTot, phonesTot: c.phonesTot, cashTot: c.cashTot,
       cashMiss: c.cashMiss, cashOld: c.cashOld, grand: c.grand,
       cap: c.cap, expected: c.expected, netAdj: c.netAdj,
@@ -181,9 +194,12 @@
     if (tm[inpId]) { clearTimeout(tm[inpId]); delete tm[inpId]; }
     if (PEND[inpId]) { const fn = PEND[inpId]; delete PEND[inpId]; fn(); }
   }
-  window.tpFlush = () => {
+  function flushInputs() {
     Object.keys(tm).forEach(k => clearTimeout(tm[k]));
     Object.keys(PEND).forEach(k => { const fn = PEND[k]; delete PEND[k]; delete tm[k]; if (fn) fn(); });
+  }
+  window.tpFlush = () => {
+    flushInputs();
     if (svT) { clearTimeout(svT); svT = 0; save(); }
   };
   addEventListener('visibilitychange', () => { if (document.hidden) window.tpFlush(); });
@@ -201,6 +217,10 @@
   window.tpBuySync = (k, baseOrDenom) => {
     const qEl = $('tpb_q'), dEl = $('tpb_d'), cEl = $('tpb_calc');
     if (!qEl || !cEl) return;
+    if (k == 'c') {
+      const cl = dg(qEl.value).replace(/\D/g, '');
+      if (cl !== qEl.value) qEl.value = cl;
+    }
     const q = num(qEl.value, k == 'c') || 0;
     if (k == 'c') {
       const cnt = Math.max(0, Math.round(q)), cost = rnd2(cnt * baseOrDenom);
@@ -246,29 +266,28 @@
       + `<label>${k == 'p' ? 'المبلغ المُعبَّأ / المُضاف (درهم)' : 'الكمية التي وصلت (عدد البطاقات)'}<input id="tpb_q" type="tel" inputmode="${k == 'p' ? 'decimal' : 'numeric'}" placeholder="${k == 'p' ? 'مثال: 500' : 'مثال: 10'}" oninput="tpBuySync('${k}',${TPB.base})"></label>`
       + `<div id="tpb_calc" class="m">${k == 'p' ? (curV != null ? 'الرصيد بعد التعبئة: ' + esc(dm(curV)) : '') : 'التكلفة الاسمية: 0 درهم'}</div>`
       + `<div id="tpb_dwrap" ${TPB.src == 'ext' ? 'hidden' : ''}><label>المبلغ المأخوذ من صندوق التعبئة (درهم)<input id="tpb_d" type="tel" inputmode="decimal" placeholder="0" oninput="tpBuyWarn()"><span class="m">يُحسب تلقائياً كاملاً؛ اجعله 0 إن دُفع جزء من خارج الصندوق.</span></label><div class="m">${cashTxt}</div></div>`
-      + `<p class="m" ${TPB.src == 'ext' ? '' : 'hidden'} id="tpb_ext_hint"></p>`
       + `<div id="tpb_w" class="rs"></div>`
       + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="tpBuySub('${k}')">تأكيد</button></div>`;
     const apply = v => {
-      const prev = snapTp(), prevRin = snapRin(), c0 = cashVal();
+      const prev = snapTp(), prevRin = snapRin(), c0 = cashVal(), rNow = rec(op, k, n), curNow = rNow && rNow.val != null ? rNow.val : 0;
       const didDed = !v.ext && c0 != null && v.ded > 0;
       const extVal = k == 'p' ? v.q : rnd2(v.q * n);
       const actDed = didDed ? Math.min(v.ded, c0) : 0;
       const rem = v.ext ? extVal : (tpx('rem') && c0 != null ? Math.max(0, rnd2(extVal - actDed)) : 0);
       const extNote = (v.ext ? 'تزويد ' : 'جزء من خارج الصندوق — ');
       if (k == 'p') {
-        const nv = rnd2((curV || 0) + v.q);
+        const nv = rnd2(curNow + v.q);
         put(op, 'p', n, nv, true);
         if (didDed) putRaw('tp_cash_box', '', 'm', 0, Math.max(0, rnd2(c0 - v.ded)), true);
-        if (rem > 0) putAdj([...adjList(), { id: uid(), t: Date.now(), kind: 'ext', amt: rem, note: extNote + op + ' +' + dm(v.q), app: 0, by: S.me || '' }], true);
+        if (rem > 0) addAdj({ kind: 'ext', amt: rem, note: extNote + op + ' +' + dm(v.q), app: 0 }, true);
         if (typeof rcLogIn == 'function') rcLogIn('tp', id, '', 'تعبئة ' + op + ' — رصيد الهاتف', '+' + dm(v.q) + ' ← ' + dm(nv) + (v.ext ? ' · خارج الصندوق' : didDed ? ' · خُصم ' + dm(actDed) : ''));
         save(); render();
         toast('تمت تعبئة ' + op + (v.ext ? ' (تزويد خارج الصندوق)' : didDed ? ' وخُصم ' + dm(actDed) + ' من الصندوق' : '') + (!v.ext && rem > 0 ? ' · ' + dm(rem) + ' من خارجه' : ''), () => { S.tp = JSON.parse(prev); S.cfg.rin = JSON.parse(prevRin); });
       } else {
-        const nv = (curV || 0) + v.q;
+        const nv = curNow + v.q;
         put(op, 'c', n, nv, true);
         if (didDed) putRaw('tp_cash_box', '', 'm', 0, Math.max(0, rnd2(c0 - v.ded)), true);
-        if (rem > 0) putAdj([...adjList(), { id: uid(), t: Date.now(), kind: 'ext', amt: rem, note: (v.ext ? '' : 'جزء من خارج الصندوق — ') + 'بطاقات ' + op + ' ' + n + ' (+' + v.q + ')', app: 0, by: S.me || '' }], true);
+        if (rem > 0) addAdj({ kind: 'ext', amt: rem, note: (v.ext ? '' : 'جزء من خارج الصندوق — ') + 'بطاقات ' + op + ' ' + n + ' (+' + v.q + ')', app: 0 }, true);
         if (typeof rcLogIn == 'function') rcLogIn('tp', id, '', 'تعبئة ' + op + ' — بطاقة ' + n, '+' + v.q + (v.ext ? ' · خارج الصندوق' : didDed ? ' · خُصم ' + dm(actDed) : ''));
         save(); render();
         toast('أُضيفت ' + v.q + ' بطاقة' + (v.ext ? ' (تزويد خارج الصندوق)' : didDed ? ' وخُصم ' + dm(actDed) + ' من الصندوق' : '') + (!v.ext && rem > 0 ? ' · ' + dm(rem) + ' من خارجه' : ''), () => { S.tp = JSON.parse(prev); S.cfg.rin = JSON.parse(prevRin); });
@@ -276,7 +295,7 @@
     };
     sheetOpen(v => {
       if (!v) return;
-      if (k == 'c' && curV == null && tpx('wu')) sure('فئة ' + n + ' درهم غير مسجّلة؛ سيُحسب المخزون بعد التزويد ' + v.q + ' بطاقة فقط. هل هذا صحيح؟', 'نعم، تابع', false).then(y => { if (y) apply(v); });
+      if (k == 'c' && curV == null && tpx('wu')) setTimeout(() => sure('فئة ' + n + ' درهم غير مسجّلة؛ سيُحسب المخزون بعد التزويد ' + v.q + ' بطاقة فقط. هل هذا صحيح؟', 'نعم، تابع', false).then(y => { if (y) apply(v); }), 350);
       else apply(v);
     });
     setTimeout(() => { const el = $('tpb_q'); if (el) el.focus(); }, 120);
@@ -300,9 +319,9 @@
   /* نافذة اختيار موحّدة لتزويد رصيد الهاتف أو البطاقات */
   window.tpBuyMenu = () => {
     window.tpFlush();
-    const cs = cardsList();
+    const cs = cardsList(), phOps = OPS.filter(phOn);
     $('sh').innerHTML = `<div class="bar"></div><h3>تزويد رصيد أو بطاقات</h3>`
-      + `<label>تعبئة رصيد هاتف</label><div class="tp-menu-row">${OPS.map(op => `<button type="button" class="btn s sm tp-op" data-op="${op}" onclick="finish('${rid(op, 'p', 1)}')">${esc(op)}</button>`).join('')}</div>`
+      + (phOps.length ? `<label>تعبئة رصيد هاتف</label><div class="tp-menu-row">${phOps.map(op => `<button type="button" class="btn s sm tp-op" data-op="${op}" onclick="finish('${rid(op, 'p', 1)}')">${esc(op)}</button>`).join('')}</div>` : '')
       + OPS.map(op => {
         const btns = cs.filter(n => cardOn(op, n)).map(n => `<button type="button" class="btn s sm" onclick="finish('${rid(op, 'c', n)}')">${n} درهم</button>`).join('');
         return btns ? `<label>بطاقات <b class="tp-op" data-op="${op}">${esc(op)}</b></label><div class="tp-menu-row">${btns}</div>` : '';
@@ -311,15 +330,23 @@
     sheetOpen(id => { if (id) setTimeout(() => tpBuySheet(id), 380); });
   };
   /* ---------- حركة المعلم في الصندوق (سحب أو إضافة مال لليوم) ---------- */
-  let TCM = { kind: 'out', app: 1 };
+  let TCM = { kind: 'out', app: 1, cv: null };
+  window.tpCmWarn = () => {
+    const aEl = $('tpcm_a'), wEl = $('tpcm_w'); if (!wEl) return;
+    if (TCM.kind != 'out' || !TCM.app || TCM.cv == null) { wEl.textContent = ''; return; }
+    const a = aEl ? (num(aEl.value) || 0) : 0;
+    wEl.textContent = a > TCM.cv ? 'تنبيه: المبلغ (' + dm(a) + ') أكبر من رصيد صندوق التعبئة المسجّل (' + dm(TCM.cv) + ') — سيصبح الصندوق 0 درهم.' : '';
+  };
   window.tpCmKind = k => {
     TCM.kind = k == 'in' ? 'in' : 'out';
     if ($('tpcm_out')) $('tpcm_out').classList.toggle('on', TCM.kind == 'out');
     if ($('tpcm_in')) $('tpcm_in').classList.toggle('on', TCM.kind == 'in');
+    window.tpCmWarn();
   };
   window.tpCmApp = () => {
     TCM.app = TCM.app ? 0 : 1;
     if ($('tpcm_app')) $('tpcm_app').classList.toggle('on', !!TCM.app);
+    window.tpCmWarn();
   };
   window.tpCashSub = () => {
     const aEl = $('tpcm_a'), nEl = $('tpcm_n'); if (!aEl) return;
@@ -328,22 +355,23 @@
     finish({ kind: TCM.kind, amt, note: nEl ? nEl.value.trim() : '', app: TCM.app ? 1 : 0 });
   };
   window.tpCashMove = () => {
+    if (tpx('cmA') && !okE()) return toast('تسجيل حركة المعلم للمدير فقط');
     window.tpFlush();
     const cv = cashVal();
-    TCM = { kind: 'out', app: cv != null ? 1 : 0 };
+    TCM = { kind: 'out', app: cv != null ? 1 : 0, cv };
     const snapTp = () => JSON.stringify(T());
     $('sh').innerHTML = `<div class="bar"></div><h3>حركة المعلم في صندوق التعبئة</h3>`
       + `<p class="m">سجّل هنا إذا أخذ المعلم مالاً من الصندوق أو أضاف مالاً له اليوم حتى يستقيم الحساب أمام الجميع.${cv != null ? ' الصندوق الآن: <b>' + esc(dm(cv)) + '</b>.' : ''}</p>`
       + `<label>نوع الحركة</label><div class="tp-src-grid"><button type="button" id="tpcm_out" class="tag on" onclick="tpCmKind('out')">سحب من الصندوق (−)</button><button type="button" id="tpcm_in" class="tag" onclick="tpCmKind('in')">إضافة للصندوق (+)</button></div>`
-      + `<label>المبلغ (درهم)<input id="tpcm_a" type="tel" inputmode="decimal" placeholder="مثال: 500"></label>`
+      + `<label>المبلغ (درهم)<input id="tpcm_a" type="tel" inputmode="decimal" placeholder="مثال: 500" oninput="tpCmWarn()"></label>`
       + `<label>سبب / ملاحظة (اختياري)<input id="tpcm_n" placeholder="مثال: سحب المعلم"></label>`
       + (cv != null ? `<button type="button" id="tpcm_app" class="tag on" style="width:100%;justify-content:center;margin-top:6px" onclick="tpCmApp()">تعديل رقم «رصيد صندوق التعبئة» تلقائياً (أوقفه إن عددت الصندوق بعد الحركة)</button>` : '')
+      + `<div id="tpcm_w" class="rs"></div>`
       + `<div class="acts"><button class="btn s" onclick="finish(null)">إلغاء</button><button class="btn" onclick="tpCashSub()">حفظ الحركة</button></div>`;
     sheetOpen(v => {
       if (!v) return;
       const prev = snapTp(), c0 = cashVal(), applyCash = !!(v.app && c0 != null);
-      const item = { id: uid(), t: Date.now(), kind: v.kind, amt: v.amt, note: v.note, app: applyCash ? 1 : 0, by: S.me || '' };
-      putAdj([...adjList(), item], true);
+      addAdj({ kind: v.kind, amt: v.amt, note: v.note, app: applyCash ? 1 : 0 }, true);
       if (applyCash) {
         const nv = v.kind == 'out' ? Math.max(0, rnd2(c0 - v.amt)) : rnd2(c0 + v.amt);
         putRaw('tp_cash_box', '', 'm', 0, nv, true);
@@ -355,22 +383,28 @@
   };
   window.tpAdjDel = id => {
     if (!adjDelOk()) return toast('حذف الحركة للمدير فقط');
-    const L = adjList(), m = L.find(x => x.id == id); if (!m) return;
-    sure('حذف حركة «' + (m.note || (m.kind == 'out' ? 'سحب من الصندوق' : m.kind == 'in' ? 'إضافة للصندوق' : 'تزويد خارجي')) + ' — ' + dm(m.amt) + '»؟', 'حذف').then(y => {
+    const m = adjList().find(x => x.id == id); if (!m) return;
+    const lbl = (m.note || (m.kind == 'out' ? 'سحب من الصندوق' : m.kind == 'in' ? 'إضافة للصندوق' : 'تزويد خارجي')) + ' — ' + dm(m.amt);
+    sure('حذف حركة «' + lbl + '»؟', 'حذف').then(y => {
       if (!y) return;
-      const prev = JSON.stringify(T());
-      putAdj(L.filter(x => x.id != id), true);
+      const prev = JSON.stringify(T()), r = recId(id);
+      if (r && r.k == 'a' && r.id != 'tp_adj') S.tp = T().filter(x => x.id != id);
+      else {
+        const leg = recId('tp_adj');
+        if (leg && Array.isArray(leg.list)) { leg.list = leg.list.filter(x => x.id != id); leg.at = leg.cf = Date.now(); leg.by = S.me || ''; }
+      }
       if (m.app && cashVal() != null) {
-        const c0 = cashVal();
-        const nv = m.kind == 'out' ? rnd2(c0 + m.amt) : Math.max(0, rnd2(c0 - m.amt));
+        const c0 = cashVal(), nv = m.kind == 'out' ? rnd2(c0 + m.amt) : Math.max(0, rnd2(c0 - m.amt));
         putRaw('tp_cash_box', '', 'm', 0, nv, true);
       }
-      render();
+      if (typeof logAct == 'function') logAct('حذف حركة تعبئة', lbl);
+      save(); render();
       toast('تم حذف الحركة', () => { S.tp = JSON.parse(prev); });
     });
   };
   /* ---------- نافذة التوازن ورأس المال المرجعي ---------- */
   window.tpDiffAct = () => {
+    if (tpx('capH') && !okE()) return;
     window.tpFlush();
     const c = calc();
     const adjH = c.adjList.length ? `<div class="card">${c.adjList.map(m => `<div class="rrow"><span class="rt"><b>${m.kind == 'out' ? '−' : '+'} ${esc(dm(m.amt))}</b> · ${esc(m.note || (m.kind == 'out' ? 'سحب من الصندوق' : m.kind == 'in' ? 'إضافة للصندوق' : 'تزويد خارجي'))}${adjWho(m) ? ' <small class="m">(' + esc(adjWho(m)) + ')</small>' : ''}</span>${adjDelOk() ? `<button type="button" class="btn s sm del" onclick="finish(null);setTimeout(()=>tpAdjDel('${m.id}'),320)">حذف</button>` : ''}</div>`).join('')}</div>` : '';
@@ -381,24 +415,29 @@
     $('sh').innerHTML = `<div class="bar"></div><h3>تفصيل حساب التعبئة</h3>`
       + `<div class="card"><div class="row2"><span>مجموع البطاقات</span><b>${esc(dm(c.cardsTot))}</b></div><div class="row2" style="margin-top:4px"><span>مجموع أرصدة الهواتف</span><b>${esc(dm(c.phonesTot))}</b></div><div class="row2" style="margin-top:4px"><span>صندوق التعبئة</span><b>${c.cashVal == null ? 'غير مسجّل' : esc(dm(c.cashTot))}</b></div><div class="row2" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--b)"><b>المجموع الكامل</b><b>${esc(dm(c.grand))}</b></div>`
       + (c.cap > 0 ? `<div class="row2" style="margin-top:4px"><span class="m">رأس المال المرجعي${c.netAdj ? ' (بعد حركات اليوم)' : ''}</span><b>${esc(dm(c.expected))}</b></div>` : '')
-      + `</div>` + adjH + admActs + `<div class="acts"><button class="btn s" onclick="finish(null)">إغلاق</button></div>`;
+      + `</div>` + adjH + admActs
+      + `<button class="btn s" onclick="finish('note')">${noteRec() ? 'تعديل ملاحظة اليوم' : '+ تدوين ملاحظة لليوم'}</button>`
+      + `<div class="acts"><button class="btn s" onclick="finish(null)">إغلاق</button></div>`;
     sheetOpen(w => {
       if (w == 'cap') setTimeout(() => window.tpLim('cap'), 350);
+      else if (w == 'note') setTimeout(() => window.tpNoteEd(), 350);
       else if (w == 'adopt') {
-        sure('اعتماد ' + dm(c.grand) + ' كرأس مال مرجعي جديد؟', 'اعتماد', false).then(y => {
-          if (y) upd(() => { S.cfg.tp = { ...(S.cfg.tp || {}), cap: c.grand }; });
-        });
+        const warn = [c.incomplete ? 'تنبيه: جرد اليوم غير مكتمل.' : '', c.netAdj ? 'تنبيه: توجد حركات معلم اليوم، والاعتماد يغيّر رأس المال الأساسي الدائم.' : ''].filter(Boolean).join(' ');
+        setTimeout(() => sure('اعتماد ' + dm(c.grand) + ' كرأس مال مرجعي جديد؟' + (warn ? ' ' + warn : ''), 'اعتماد', false).then(y => {
+          if (y) upd(() => { S.cfg.tp = { ...(S.cfg.tp || {}), cap: c.grand }; if (typeof logAct == 'function') logAct('اعتماد رأس مال التعبئة', dm(c.grand)); });
+        }), 350);
       }
     });
   };
   /* ---------- التحديث في مكانه بلا إعادة رسم (حتى لا تُغلق لوحة المفاتيح) ---------- */
   const setT = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   const lastLine = () => {
-    const d = phDone(), l = lastPh();
-    return d >= OPS.length * PH.length ? ['تم تحديث أرصدة الهواتف اليوم' + (l ? ' — ' + when(l.at) + (l.by ? ' — ' + l.by : '') : ''), 0] : ['أرصدة اليوم: ' + d + ' من ' + OPS.length * PH.length + ' (لم تكتمل)', 1];
+    const d = phDone(), tot = phTot(), l = lastPh();
+    if (!tot) return ['أرصدة الهواتف غير مفعّلة', 0];
+    return d >= tot ? ['تم تحديث أرصدة الهواتف اليوم' + (l ? ' — ' + when(l.at) + (l.by ? ' — ' + l.by : '') : ''), 0] : ['أرصدة اليوم: ' + d + ' من ' + tot + ' (لم تكتمل)', 1];
   };
   function paint() {
-    const c = calc(), nr = noteRec(), showTm = !!tpx('tm');
+    const c = calc(), nr = noteRec(), showTm = !!tpx('tm'), hideCap = tpx('capH') && !okE();
     each((op, k, n, s) => {
       const id = op + '_' + k + n, rec0 = rec(op, k, n);
       if (k == 'p') {
@@ -417,13 +456,14 @@
     const t = tally(); setT('tps_r', t.r); setT('tps_y', t.y); setT('tps_u', t.u);
     const l = lastLine(), e = $('tpl'); if (e) { e.textContent = l[0]; e.className = 'rsent' + (l[1] ? ' w' : ''); }
     OPS.forEach(op => {
-      const L = T().filter(r => r.op == op && r.at).sort((a, b) => b.at - a.at)[0];
+      const L = T().filter(r => r.op == op && r.at && ((r.k == 'p' && phOn(op)) || (r.k == 'c' && cardsList().includes(+r.n) && cardOn(op, +r.n)))).sort((a, b) => b.at - a.at)[0];
       setT('tpu_' + op, L ? when(L.at) : 'لم يُسجَّل بعد');
       const o = c.byOp[op];
       setT('tpoh_' + op, 'بطاقات: ' + dm(o.cardsSum) + ' · الإجمالي: ' + dm(o.total));
     });
-    const cr = cashRec(), cBtn = $('tpcfm_cash');
+    const cr = cashRec(), cBtn = $('tpcfm_cash'), cmActs = $('tp_cm_acts');
     if (cBtn) cBtn.hidden = !(c.cashVal != null && cr && !isToday(cr.at));
+    if (cmActs) cmActs.hidden = !!(tpx('cmA') && !okE());
     setT('tpu_cash', cr && c.cashVal != null ? when(cr.at) : 'لم يُسجَّل بعد');
     const adjBox = $('tp_adj_box');
     if (adjBox) {
@@ -439,7 +479,9 @@
     setT('tps_tot', dm(c.grand));
     const dfEl = $('tps_diff'), alEl = $('tps_al');
     if (dfEl) {
-      if (c.cap > 0) {
+      if (hideCap) {
+        dfEl.hidden = true;
+      } else if (c.cap > 0) {
         dfEl.hidden = false;
         const refTxt = c.netAdj ? dm(c.expected) + ' (بعد الحركة)' : dm(c.cap);
         if (c.incomplete) { dfEl.className = 'tp-diff wn'; dfEl.textContent = 'المرجع ' + dm(c.expected) + ' · غير مكتمل'; }
@@ -454,18 +496,19 @@
     if (alEl) {
       const msgs = [];
       if (c.missCards) msgs.push(arCnt(c.missCards, 'فئة غير مسجلة', 'فئتان غير مسجلتين', 'فئات غير مسجلة', 'فئة غير مسجلة'));
-      if (c.missPh || c.oldPh) msgs.push('أرصدة الهواتف (' + phDone() + '/' + OPS.length + ')');
+      if (c.missPh || c.oldPh) msgs.push('أرصدة الهواتف (' + phDone() + '/' + phTot() + ')');
       if (c.cashMiss) msgs.push('صندوق التعبئة غير مسجّل');
       else if (c.cashOld) msgs.push('صندوق التعبئة لم يُؤكَّد اليوم');
       if (msgs.length) {
         alEl.hidden = false;
         alEl.className = 'tp-al wn';
         alEl.innerHTML = `${I('alert')} <span><b>الحساب غير مكتمل اليوم:</b> ${esc(msgs.join(' · '))}</span>`;
-      } else if (c.cap > 0 && c.diff < 0) {
+      } else if (!hideCap && c.cap > 0 && c.diff !== 0) {
+        const neg = c.diff < 0;
         alEl.hidden = false;
-        alEl.className = 'tp-al al';
-        alEl.innerHTML = `<div>${I('alert')} <b>ناقص ${esc(dm(Math.abs(c.diff)))} عن المرجع</b></div>`
-          + `<div class="m">راجع: بطاقات أو تعبئة لم تُسجَّل، سحب للمعلم، أو تعبئة بالكريدي.</div>`
+        alEl.className = 'tp-al ' + (neg ? 'al' : 'wn');
+        alEl.innerHTML = `<div>${I('alert')} <b>${neg ? 'ناقص ' + esc(dm(Math.abs(c.diff))) + ' عن المرجع' : 'زائد ' + esc(dm(c.diff)) + ' فوق المرجع'}</b></div>`
+          + (neg ? `<div class="m">راجع: بطاقات أو تعبئة لم تُسجَّل، سحب للمعلم، أو تعبئة بالكريدي.</div>` : '')
           + (nr ? `<div class="tp-note-show">${I('chat')} <b>ملاحظة اليوم:</b> ${esc(nr.val)}</div>` : '')
           + `<button type="button" class="btn s sm" onclick="tpNoteEd()">${nr ? 'تعديل ملاحظة الفرق' : '+ تدوين ملاحظة للفرق'}</button>`;
       } else if (nr) {
@@ -478,6 +521,7 @@
     }
   }
   function tpCommit(label, fn, alwaysUndo) {
+    flushInputs();
     const prev = JSON.stringify(T());
     fn();
     paint();
@@ -533,8 +577,8 @@
     }, true);
   };
   window.tpCfm = id => {
+    flushOne(id == 'tp_cash_box' ? 'tpi_cash' : 'tpi_' + id.slice(3));
     const r = recId(id); if (!r || r.val == null) return;
-    flushOne(id == 'tp_cash_box' ? 'tpi_cash' : 'tpi_' + r.op + '_' + r.k + r.n);
     putRaw(r.id, r.op || '', r.k, r.n || 0, r.val, true);
     paint();
     toast('تم التأكيد لليوم ✓');
@@ -550,10 +594,10 @@
   };
   /* ---------- الشاشة ---------- */
   const row1 = (op, k, n) => {
-    const r = rec(op, k, n), v = val(op, k, n), id = op + '_' + k + n, ph = k == 'p';
+    const v = val(op, k, n), id = op + '_' + k + n, ph = k == 'p';
     if (ph) return `<div class="tpr" id="tpr_${id}"><span class="dotl" id="tpd_${id}"></span><div class="tpn tp-tap" onclick="tpBuyOpen('${op}','p',${n})"><span>رصيد الهاتف</span><small class="tp-ph-tm m" id="tptm_${id}" hidden></small></div><span class="tpt" id="tpt_${id}"></span>`
       + `<button type="button" class="tp-cfm" id="tpcfm_${id}" hidden onclick="tpCfm('${rid(op, 'p', n)}')" title="تأكيد نفس الرصيد لليوم">${I('check')}</button>`
-      + `<input class="tpi" id="tpi_${id}" inputmode="decimal" placeholder="—" value="${v == null ? '' : esc(v)}" oninput="tpIn('${op}','p',${n},this)" onchange="tpIn('${op}','p',${n},this,1)" onfocus="this.select()"><span class="m tpu">درهم</span></div>`;
+      + `<input class="tpi tp-ph-inp" id="tpi_${id}" inputmode="decimal" placeholder="—" value="${v == null ? '' : esc(v)}" oninput="tpIn('${op}','p',${n},this)" onchange="tpIn('${op}','p',${n},this,1)" onfocus="this.select()"><span class="m tpu">درهم</span></div>`;
     return `<div class="tpr c" id="tpr_${id}">`
       + `<div class="tp-left"><button type="button" class="tpd u" id="tpd_${id}" onclick="tpCardAct('${op}',${n})" title="تزويد أو تصفير">${n}<small>درهم</small></button>`
       + `<div class="tp-meta"><b class="tp-val" id="tpv_${id}"></b><span class="tp-st" id="tpst_${id}"></span></div></div>`
@@ -562,21 +606,22 @@
       + `<button type="button" class="tp-sb" onclick="tpStep('${op}',${n},1)" aria-label="زائد 1">+</button></div></div>`;
   };
   VW.tp = () => {
-    const t = tally(), l = lastLine(), cv = cashVal(), cs = cardsList();
+    const t = tally(), l = lastLine(), cv = cashVal(), cs = cardsList(), canCm = !(tpx('cmA') && !okE());
     let h = `<div class="qbar rsum"><div class="qpill al"><div class="qn" id="tps_r">${t.r}</div><div class="ql">نافد / منخفض</div></div><div class="qpill wn"><div class="qn" id="tps_y">${t.y}</div><div class="ql">قارب النفاد</div></div><div class="qpill rp"><div class="qn" id="tps_u">${t.u}</div><div class="ql">غير مسجّل</div></div></div>`
       + `<div id="tpl" class="rsent ${l[1] ? 'w' : ''}">${esc(l[0])}</div>`;
     OPS.forEach(op => {
-      const opCards = cs.filter(n => cardOn(op, n));
+      const opCards = cs.filter(n => cardOn(op, n)), hasPh = phOn(op);
+      if (!hasPh && !opCards.length) return;
       h += `<div class="card tpop"><div class="tpoh"><b class="tp-op" data-op="${op}">${op}</b><span class="m" id="tpu_${op}"></span></div>`
         + `<div class="tp-subtot" id="tpoh_${op}"></div>`
-        + PH.map(n => row1(op, 'p', n)).join('')
+        + (hasPh ? PH.map(n => row1(op, 'p', n)).join('') : '')
         + opCards.map(n => row1(op, 'c', n)).join('') + `</div>`;
     });
     h += `<div class="card"><div class="tp-cash-row">`
       + `<div class="tp-cash-info"><b>رصيد صندوق التعبئة</b><small class="m" id="tpu_cash"></small></div>`
       + `<div class="tp-ctrl"><button type="button" class="tp-cfm" id="tpcfm_cash" hidden onclick="tpCfm('tp_cash_box')" title="تأكيد نفس المبلغ لليوم">${I('check')}</button>`
       + `<input class="tpi tp-cash-inp" id="tpi_cash" inputmode="decimal" placeholder="0" value="${cv == null ? '' : esc(cv)}" oninput="tpIn('','m',0,this)" onchange="tpIn('','m',0,this,1)" onfocus="this.select()"><span class="m tpu">درهم</span></div>`
-      + `</div><div class="tp-cash-acts"><button type="button" class="btn s sm" onclick="tpCashMove()">± حركة معلم (سحب / إضافة)</button></div><div id="tp_adj_box" class="tp-adj-box" hidden></div></div>`;
+      + `</div><div id="tp_cm_acts" class="tp-cash-acts" ${canCm ? '' : 'hidden'}><button type="button" class="btn s sm" onclick="tpCashMove()">± حركة معلم (سحب / إضافة)</button></div><div id="tp_adj_box" class="tp-adj-box" hidden></div></div>`;
     h += `<div id="tp_sum_card" class="card tp-sum-card">`
       + `<div class="tp-sum-grid">`
       + `<div class="tp-sum-cell"><small>البطاقات</small><b id="tps_c">0 درهم</b></div>`
@@ -604,20 +649,35 @@
       if (k == 'br' && x >= c.bo) return toast('حد «منخفض» يجب أن يكون أصغر من حد «قارب» (' + c.bo + ')');
       if (k == 'bo' && x <= c.br) return toast('حد «قارب» يجب أن يكون أكبر من حد «منخفض» (' + c.br + ')');
       upd(() => {
-        const o = { ...(S.cfg.tp || {}) };
-        if (isC) o.cl = { ...(o.cl || {}), [k.slice(2)]: Math.max(0, Math.round(x)) };
-        else o[k] = Math.max(0, x);
+        const o = { ...(S.cfg.tp || {}) }, nv = Math.max(0, x);
+        if (isC) o.cl = { ...(o.cl || {}), [k.slice(2)]: Math.round(nv) };
+        else o[k] = nv;
         S.cfg.tp = o;
+        if (k == 'cap' && typeof logAct == 'function') logAct('تعديل رأس مال التعبئة', dm(nv));
       });
     });
   };
+  window.tpPhTog = op => {
+    if (!okE()) return toast('للمدير فقط');
+    const run = () => upd(() => {
+      const o = { ...(S.cfg.tp || {}) }, off = { ...(o.off || {}) }, key = op + '_p';
+      if (off[key]) delete off[key]; else off[key] = 1;
+      o.off = off; S.cfg.tp = o;
+    });
+    const cur = phOn(op) ? val(op, 'p', 1) : null;
+    if (cur && cur > 0) sure('يوجد حالياً رصيد هاتف مسجّل لـ ' + op + ' (' + dm(cur) + '). إيقافه يخرجه من الحساب اليومي. متابعة؟', 'إيقاف', false).then(y => { if (y) run(); });
+    else run();
+  };
   window.tpCardTog = (op, n) => {
     if (!okE()) return toast('للمدير فقط');
-    upd(() => {
+    const run = () => upd(() => {
       const o = { ...(S.cfg.tp || {}) }, off = { ...(o.off || {}) }, key = op + '_' + n;
       if (off[key]) delete off[key]; else off[key] = 1;
       o.off = off; S.cfg.tp = o;
     });
+    const cur = cardOn(op, n) ? val(op, 'c', n) : null;
+    if (cur && cur > 0) sure('يوجد حالياً ' + cur + ' بطاقة لـ ' + op + ' فئة ' + n + ' درهم (' + dm(cur * n) + '). إيقافها يخرجها من الحساب. متابعة؟', 'إيقاف', false).then(y => { if (y) run(); });
+    else run();
   };
   window.tpCardAdd = () => {
     if (!okE()) return toast('للمدير فقط');
@@ -639,7 +699,9 @@
     if (!okE()) return toast('للمدير فقط');
     const L = cardsList();
     if (L.length <= 1) return toast('يجب بقاء فئة واحدة على الأقل');
-    sure('إزالة فئة ' + n + ' درهم من البطاقات؟', 'إزالة').then(y => {
+    const totC = OPS.reduce((s, op) => s + (cardOn(op, n) ? (val(op, 'c', n) || 0) : 0), 0);
+    const note = totC > 0 ? ' (يوجد حالياً ' + totC + ' بطاقة مسجلة بقيمة ' + dm(totC * n) + ' ستخرج من الحساب)' : '';
+    sure('إزالة فئة ' + n + ' درهم من البطاقات؟' + note, 'إزالة').then(y => {
       if (!y) return;
       upd(() => {
         const o = { ...(S.cfg.tp || {}) };
@@ -664,27 +726,29 @@
   window.tpResetCfg = () => {
     if (!okE()) return toast('للمدير فقط');
     sure('إرجاع إعدادات وحدود التعبئة للوضع الافتراضي؟', 'إرجاع').then(y => {
-      if (y) upd(() => { delete S.cfg.tp; });
+      if (y) upd(() => { delete S.cfg.tp; if (typeof logAct == 'function') logAct('إعادة ضبط التعبئة', 'الإعدادات الافتراضية'); });
     });
   };
-  VW.st_tpx = () => ({
-    t: 'خيارات التعبئة',
-    h: '<p class="m">اضغط على الخيار لتشغيله أو إيقافه (ينطبق على كل الأجهزة).</p>'
-      + TPXL.map(([k, l]) => swRow(l, `tpxTog('${k}')`, !!tpx(k))).join('')
-  });
+  VW.st_tpx = () => {
+    const ed = okE();
+    return {
+      t: 'خيارات التعبئة',
+      h: (ed ? '<p class="m">اضغط على الخيار لتشغيله أو إيقافه (ينطبق على كل الأجهزة).</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+        + TPXL.map(([k, l]) => swRow(l, `tpxTog('${k}')`, !!tpx(k))).join('')
+    };
+  };
   VW.st_tp = () => {
-    const c = cf(), od = offDays(), cs = cardsList(), xOn = TPXL.filter(([k]) => tpx(k)).length;
+    const c = cf(), od = offDays(), cs = cardsList(), xOn = TPXL.filter(([k]) => tpx(k)).length, ed = okE(), hideCap = tpx('capH') && !ed;
     return {
       t: 'حدود وإعدادات التعبئة',
-      h: '<p class="m">يتحكم المدير هنا برأس المال المرجعي، والفئات المتوفرة للبيع، والحدود والتذكيرات دون الحاجة لتعديل الكود.</p>'
-        + '<h3>حساب الصندوق ورأس المال</h3>'
-        + row('رأس مال التعبئة المرجعي', "tpLim('cap')", c.cap > 0 ? dm(c.cap) : 'غير محدد')
+      h: (ed ? '<p class="m">يتحكم المدير هنا برأس المال المرجعي، والفئات المتوفرة للبيع، والحدود والتذكيرات دون الحاجة لتعديل الكود.</p>' : '<p class="m">للمشاهدة فقط — التعديل للمدير.</p>')
+        + (hideCap ? '' : '<h3>حساب الصندوق ورأس المال</h3>' + row('رأس مال التعبئة المرجعي', "tpLim('cap')", c.cap > 0 ? dm(c.cap) : 'غير محدد'))
         + '<h3>رصيد هاتف التعبئة (موحد للشركات)</h3>'
         + row(LB.bo, "tpLim('bo')", dm(c.bo)) + row(LB.br, "tpLim('br')", dm(c.br))
-        + '<h3>الفئات المتوفرة للبيع</h3>'
-        + '<p class="m">الأزرق = يبيعها المحل. عطّل أي فئة لا تبيعونها لشركة معينة حتى لا توقف شارة التوازن.</p>'
-        + `<div class="card"><div>${cs.map(n => `<span class="tag on">${n} درهم${cs.length > 1 ? `<button type="button" class="tg-x" aria-label="إزالة فئة ${n} درهم" onclick="tpCardDel(${n})">×</button>` : ''}</span>`).join('')}<button type="button" class="tag" onclick="tpCardAdd()">+ فئة جديدة</button></div>`
-        + `<div class="tp-op-grid">${OPS.map(op => `<div class="tp-op-row"><b class="tp-op" data-op="${op}">${op}</b><div class="tp-op-chips">${cs.map(n => `<button type="button" class="tag ${cardOn(op, n) ? 'on' : ''}" onclick="tpCardTog('${op}',${n})">${n}</button>`).join('')}</div></div>`).join('')}</div></div>`
+        + '<h3>الأرصدة والفئات المتوفرة للبيع</h3>'
+        + '<p class="m">الأزرق = يبيعها المحل. عطّل الرصيد أو أي فئة لا تبيعونها لشركة معينة حتى لا توقف شارة التوازن.</p>'
+        + `<div class="card"><div>${cs.map(n => `<span class="tag on">${n} درهم${ed && cs.length > 1 ? `<button type="button" class="tg-x" aria-label="إزالة فئة ${n} درهم" onclick="tpCardDel(${n})">×</button>` : ''}</span>`).join('')}${ed ? `<button type="button" class="tag" onclick="tpCardAdd()">+ فئة جديدة</button>` : ''}</div>`
+        + `<div class="tp-op-grid">${OPS.map(op => `<div class="tp-op-row"><b class="tp-op" data-op="${op}">${op}</b><div class="tp-op-chips"><button type="button" class="tag ${phOn(op) ? 'on' : ''}" onclick="tpPhTog('${op}')">رصيد</button>${cs.map(n => `<button type="button" class="tag ${cardOn(op, n) ? 'on' : ''}" onclick="tpCardTog('${op}',${n})">${n}</button>`).join('')}</div></div>`).join('')}</div></div>`
         + '<h3>حدود البطاقات (الأحمر عند 0 دائماً)</h3>'
         + cs.map(n => row('بطاقة ' + n + ' درهم — «قارب» عند ≤', "tpLim('cl" + n + "')", cardLim(n))).join('')
         + '<h3>التذكير وخيارات القسم</h3>'
@@ -692,10 +756,9 @@
         + row(LB.rh, "tpLim('rh')", c.rh + ':00')
         + row('أيام عطلة المحل (بلا تذكير)', "go('st_shop')", od.length ? arCnt(od.length, 'يوم', 'يومان', 'أيام') : 'لا عطلة')
         + row('خيارات التعبئة (تشغيل وإيقاف)', "go('st_tpx')", xOn + ' / ' + TPXL.length)
-        + '<div style="margin-top:14px"><button class="btn s" onclick="tpResetCfg()">إرجاع إعدادات التعبئة الافتراضية</button></div>'
+        + (ed ? '<div style="margin-top:14px"><button class="btn s" onclick="tpResetCfg()">إرجاع إعدادات التعبئة الافتراضية</button></div>' : '')
     };
   };
-  window.okTpE = () => okE() || (toast('للمدير فقط'), false);
   /* ---------- الرئيسية والمزيد ---------- */
   window.tpSkip = () => sure('لن تُسجَّل أرصدة التعبئة اليوم؟ سيختفي التذكير حتى الغد.', 'نعم، لا تسجيل اليوم', false).then(ok => {
     if (!ok) return;
@@ -703,8 +766,8 @@
     toast('أُلغي تذكير التعبئة لليوم', () => { delete S.cfg.tx; });
   });
   HOME.top.push(() => {
-    const d = new Date(), c = cf();
-    if (!c.rm || (typeof noRem == 'function' && noRem()) || isOffDay(d) || d.getHours() < c.rh || phDone() >= OPS.length * PH.length || S.cfg.tx == d.toDateString()) return '';
+    const d = new Date(), c = cf(), tot = phTot(), hs = (typeof meU == 'function' && meU() && meU().hs) || [];
+    if (hs.includes('tp') || !c.rm || (typeof noRem == 'function' && noRem()) || isOffDay(d) || d.getHours() < c.rh || !tot || phDone() >= tot || S.cfg.tx == d.toDateString()) return '';
     return `<div class="card row2">${I('alert')}<span style="flex:1">لم تُسجَّل أرصدة التعبئة اليوم</span><button class="btn sm" onclick="go('tp')">سجّل الآن</button><button class="btn s sm" aria-label="لا تسجيل اليوم" onclick="tpSkip()">✕</button></div>`;
   });
   MORE.push({ g: 'sec', o: 55, l: 'التعبئة', d: 'رأس مال التعبئة، الفئات المفعّلة، الحدود، التذكير وخيارات القسم', fn: "go('st_tp')" });

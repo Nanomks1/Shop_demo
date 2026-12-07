@@ -541,6 +541,7 @@ details>summary b{font-size:var(--t-md);font-weight:700}
 .tp-cash-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 8rem}
 .tp-cash-info b{font-size:var(--t-md);font-weight:700;color:var(--t)}
 .tp-cash-info small{font-size:var(--t-xs)}
+.tp-ph-inp{width:4.6rem!important;min-width:4rem}
 .tp-cash-inp{width:5.8rem!important;min-width:4.8rem}
 .tp-cash-acts{margin-top:8px;padding-top:8px;border-top:1px dashed var(--bl);display:flex;gap:6px;flex-wrap:wrap}
 .tp-cash-acts .btn.sm{flex:1}

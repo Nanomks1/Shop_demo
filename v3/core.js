@@ -312,6 +312,7 @@ function go(v, p) {
     if (r) r.res(null);
   }
   sugClose();
+  if (V && V.v == 'tp' && typeof tpFlush == 'function') tpFlush();
   V = { v, ...p }; Q = ''; QP = 0;
   if (wasSh) history.replaceState({ V }, ''); else history.pushState({ V }, '');
   render(); scrollTo(0, 0);
@@ -325,9 +326,10 @@ addEventListener('popstate', e => {
   }
   if (SH) { hideSheet(); return; }
   if (s.root) {   // وصلنا لأسفل المكدّس: اضغط مرتين للخروج
-    if (Date.now() - ARM < 2500) { history.back(); return; }
+    if (Date.now() - ARM < 2500) { if (V && V.v == 'tp' && typeof tpFlush == 'function') tpFlush(); history.back(); return; }
     ARM = Date.now(); toast('اضغط رجوع مرة أخرى للخروج'); history.pushState({ V: { v: 'home' } }, ''); return;
   }
+  if (V && V.v == 'tp' && typeof tpFlush == 'function') tpFlush();
   V = s.V || { v: 'home' }; Q = ''; QP = 0; render();
 });
 function startHistory() { history.replaceState({ root: 1 }, ''); history.pushState({ V }, ''); }
