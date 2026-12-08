@@ -253,9 +253,10 @@ let _hc=null,_hr='';
 const hs=s=>{s=String(s??'');if(s===_hc)return _hr;const E=new TextEncoder(),salt=E.encode('aziz-shop-pin-v2|');let m=sha256(E.encode('aziz-shop-pin-v2|'+s));
 for(let i=0;i<3000;i++){const x=new Uint8Array(m.length+salt.length);x.set(m);x.set(salt,m.length);m=sha256(x)}
 _hc=s;_hr='h2:'+Array.from(m,v=>v.toString(16).padStart(2,'0')).join('');return _hr};
-/* hv: يتحقق من الرمز (جديد أو قديم) وإن كان قديماً يحدّثه إلى الجديد في كل مكان خُزّن فيه */
-const hv=(p,st)=>{if(!st)return false;p=String(p??'');if(st===hs(p))return true;
-if(st===hsL(p)){const n=hs(p);let ch=0;if(S.pin===st){S.pin=n;ch=1}if(S.cfg&&S.cfg.lk===st){S.cfg.lk=n;ch=1}(S.users||[]).forEach(u=>{if(u.pin===st){u.pin=n;ch=1}});if(ch)save();return true}return false};
+/* hv: يتحقق من الرمز (جديد أو قديم، ويدعم الأرقام العربية احتياطاً) وإن كان قديماً يحدّثه إلى الجديد في كل مكان خُزّن فيه */
+const hv=(p,st)=>{if(!st)return false;p=String(p??'');const ck=q=>{if(st===hs(q))return true;
+if(st===hsL(q)){const n=hs(q);let ch=0;if(S.pin===st){S.pin=n;ch=1}if(S.cfg&&S.cfg.lk===st){S.cfg.lk=n;ch=1}(S.users||[]).forEach(u=>{if(u.pin===st){u.pin=n;ch=1}});if(ch)save();return true}return false};
+return ck(p)||(dg(p)!==p&&ck(dg(p)))};
 /* ---------- الصلاحيات ---------- */
 const admOk = () => { try { return sessionStorage.getItem('admOk') == '1'; } catch (e) { return false; } };
 const admSet = v => { try { v ? sessionStorage.setItem('admOk', '1') : sessionStorage.removeItem('admOk'); } catch (e) { } };

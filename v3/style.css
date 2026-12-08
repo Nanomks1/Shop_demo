@@ -115,7 +115,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ---- شارة السعر المؤطرة (1500 DH) وكبسولة الذاكرة (4 / 64 GB) والمجموع ---- */
 .pr-b{display:inline-flex;align-items:baseline;gap:3px;padding:.14em .52em;border-radius:8px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok-t);font-weight:700;font-size:var(--t-md);direction:ltr;unicode-bidi:isolate;white-space:nowrap;flex:none}
 .pr-b small{font-size:.74em;font-weight:700;opacity:.92;letter-spacing:.2px}
-.pr-b.wait{background:var(--wn-bg);border-color:var(--wn-bd);color:var(--wn-t);font-size:var(--t-xs);direction:rtl}
+.pr-b.wait{background:var(--wn-bg);border-color:var(--wn-bd);color:var(--wn-t);font-size:var(--t-xs);direction:rtl;white-space:normal;max-width:100%;text-align:center;flex:0 1 auto}
 .mem-b{display:inline-flex;align-items:baseline;gap:2px;padding:.18em .58em;border-radius:8px;background:var(--inp);border:1px solid var(--b);color:var(--t);font-weight:700;font-size:var(--t-sm);direction:ltr;unicode-bidi:isolate;white-space:nowrap;flex:none}
 .mem-b .sep{color:var(--pt);margin:0 2px;font-weight:700}
 .mem-b small{font-size:.76em;color:var(--m);font-weight:700;margin-left:3px}

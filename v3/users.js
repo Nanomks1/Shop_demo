@@ -38,11 +38,11 @@ const uAdd = needAdm(function () {
   }
   p.then(v => {
     if (!v || !v.n.trim()) return;
-    const nm = v.n.trim();
+    const nm = v.n.trim(), pin = dg(v.p || '');
     if (S.users.some(u => nz(u.name) == nz(nm))) return toast('يوجد مستخدم بهذا الاسم مسبقاً');
     const isA = v.r == 'مدير';
-    if (!isA && !(v.p && v.p.trim() && v.p.length >= 4)) return toast('رمز الموظف إجباري (4 أرقام على الأقل)');
-    upd(() => { const u = { name: nm, admin: isA }; if (!isA) u.pin = hs(v.p); S.users.push(u); logAct('إضافة مستخدم', nm + (isA ? ' (مدير)' : '')); });
+    if (!isA && !(pin.trim() && pin.length >= 4)) return toast('رمز الموظف إجباري (4 أرقام على الأقل)');
+    upd(() => { const u = { name: nm, admin: isA }; if (!isA) u.pin = hs(pin); S.users.push(u); logAct('إضافة مستخدم', nm + (isA ? ' (مدير)' : '')); });
   });
 });
 const uEd = needAdm(function (i) {
@@ -57,15 +57,15 @@ const uEd = needAdm(function (i) {
   ];
   ask(u.name, F).then(v => {
     if (!v) return;
-    const newNm = (v.nm || '').trim();
+    const newNm = (v.nm || '').trim(), pin = dg(v.p || '');
     if (v.x != 'نعم' && !newNm) return toast('الاسم مطلوب');
     if (v.x != 'نعم' && S.users.some((x, j) => j != i && nz(x.name) == nz(newNm))) return toast('يوجد مستخدم آخر بهذا الاسم');
     if ((v.x == 'نعم' || v.r == 'موظف') && u.admin && adm() < 2) return toast('يجب أن يبقى مدير واحد على الأقل');
-    if (v.x != 'نعم' && v.r == 'موظف' && v.p && (!v.p.trim() || v.p.length < 4)) return toast('الرمز 4 أرقام على الأقل');
-    if (v.x != 'نعم' && v.r == 'موظف' && !u.pin && !v.p) return toast('رمز الموظف إجباري: اكتب رمزاً جديداً للموظف');
+    if (v.x != 'نعم' && v.r == 'موظف' && pin && (!pin.trim() || pin.length < 4)) return toast('الرمز 4 أرقام على الأقل');
+    if (v.x != 'نعم' && v.r == 'موظف' && !u.pin && !pin) return toast('رمز الموظف إجباري: اكتب رمزاً جديداً للموظف');
     upd(() => {
       const wasMe = u.name == S.me;
-      logAct(v.x == 'نعم' ? 'حذف مستخدم' : 'تعديل مستخدم', u.name + (v.x != 'نعم' && v.p ? ' (رمز جديد)' : ''));
+      logAct(v.x == 'نعم' ? 'حذف مستخدم' : 'تعديل مستخدم', u.name + (v.x != 'نعم' && pin ? ' (رمز جديد)' : ''));
       if (v.x == 'نعم') {
         if (S.cfg.hm && S.cfg.hm[u.name]) { S.cfg.hm = { ...S.cfg.hm }; delete S.cfg.hm[u.name]; }
         S.users.splice(i, 1);
@@ -77,7 +77,7 @@ const uEd = needAdm(function (i) {
         u.admin = v.r == 'مدير';
         if (u.admin) { delete u.pin; delete u.pm; delete u.rc; }
         else {
-          if (v.p) u.pin = hs(v.p);
+          if (pin) u.pin = hs(pin);
           if (wasMe) admSet(false);
         }
         if (v.n == 'مخفية') u.nr = 1; else delete u.nr;
@@ -86,7 +86,7 @@ const uEd = needAdm(function (i) {
     });
   });
 });
-const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد (' + ADMIN_PMIN + ' أرقام على الأقل)', t: 'password' }]).then(v => { if (v && v.p && (!v.p.trim() || v.p.length < ADMIN_PMIN)) return toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); if (v && v.p) upd(() => { S.pin = hs(v.p); logAct('تغيير رمز المدير', ''); }); }); });
+const pinCh = needAdm(function () { ask('رمز المدير الجديد', [{ k: 'p', l: 'الرمز الجديد (' + ADMIN_PMIN + ' أرقام على الأقل)', t: 'password' }]).then(v => { const pin = dg(v && v.p || ''); if (pin && (!pin.trim() || pin.length < ADMIN_PMIN)) return toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); if (pin) upd(() => { S.pin = hs(pin); logAct('تغيير رمز المدير', ''); }); }); });
 function pTog(k) { if (isAdmin()) upd(() => { logAct('صلاحية عامة', PL[k] + ' ← ' + (S.perm[k] == 'e' ? 'المدير فقط' : 'الجميع')); S.perm[k] = S.perm[k] == 'e' ? 'a' : 'e'; }); }
 function who() {
   const curMe = S.users.find(u => u.name == S.me);
@@ -109,10 +109,10 @@ function setup(preName = '') {
     { k: 'n', l: 'اسمك', v: preName },
     { k: 'p', l: 'رمز المدير (' + ADMIN_PMIN + ' أرقام على الأقل لحماية الصلاحيات)', t: 'password' }
   ], 'ابدأ').then(v => {
-    const nm = v ? v.n.trim() : preName;
-    if (!v || !nm || !v.p || !v.p.trim()) { setTimeout(() => setup(nm), 60); return; }
-    if (v.p.length < ADMIN_PMIN) { toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); setTimeout(() => setup(nm), 60); return; }
-    S.users = [{ name: nm, admin: true }]; S.me = nm; S.pin = hs(v.p); admSet(true); save(); render();
+    const nm = v ? v.n.trim() : preName, pin = dg(v && v.p || '');
+    if (!v || !nm || !pin || !pin.trim()) { setTimeout(() => setup(nm), 60); return; }
+    if (pin.length < ADMIN_PMIN) { toast('رمز المدير ' + ADMIN_PMIN + ' أرقام على الأقل'); setTimeout(() => setup(nm), 60); return; }
+    S.users = [{ name: nm, admin: true }]; S.me = nm; S.pin = hs(pin); admSet(true); save(); render();
   });
 }
 /* ---------- القفل: تسجيل الدخول (#lg) والقفل السريع (#lk) ---------- */

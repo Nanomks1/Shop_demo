@@ -134,7 +134,7 @@ function asPrcSec(s) {
   if (idx < 0) hs.push(s); else hs.splice(idx, 1);
   upd(() => { S.cfg.prc = { ...(S.cfg.prc || {}), hs }; });
 }
-VW.st_prc = () => (!isAdmin() && S.users.length) ? NOADM : ({
+VW.st_prc = () => !isAdmin() && S.users.length ? NOADM : ({
   t: 'كاشف الأثمنة الفوري',
   h: '<p class="m">بطاقة «ملخص الأثمنة والتوفر» التي تظهر أعلى البحث الرئيسي للمراجعة السريعة للأسعار والتوفر (متزامن لكل الأجهزة).</p>'
     + swRow('تفعيل كاشف الأثمنة الفوري وشريحة «الأثمنة» في البحث', "asPrcTog('on')", !!jlPrc('on'))
@@ -145,7 +145,7 @@ VW.st_prc = () => (!isAdmin() && S.users.length) ? NOADM : ({
     + swRow('استبعاد الأصناف المنتهية (العدد 0 / نفد) من البطاقة', "asPrcTog('nz')", !!jlPrc('nz'), 'عند التفعيل تظهر السلع المتوفرة فقط وأسعار الإصلاح')
 });
 /* ---------- الديون: حد التأخر وتاريخ الوعد ---------- */
-VW.st_dbt = () => (!isAdmin() && S.users.length) ? NOADM : ({
+VW.st_dbt = () => !isAdmin() && S.users.length ? NOADM : ({
   t: 'الديون',
   h: '<p class="m">يظهر عمر كل دين على بطاقته ويحمرّ عند التأخر (متزامن لكل الأجهزة). صلاحيات الديون (الدفعة والتعديل، وتسجيل دين جديد فقط) من إعدادات الصلاحيات.</p>'
     + row('يُعتبر الدين متأخراً بعد (أيام)', "limEd('dbo')", lim('dbo') + ' يوم')
@@ -161,7 +161,7 @@ function asDbtSo() { if (!isAdmin() && S.users.length) return toast('للمدي�
 function asDbtWaTog() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.dbwa = S.cfg.dbwa ? 0 : 1; }); }
 function asReqDelTog() { if (!isAdmin() && S.users.length) return toast('للمدير فقط'); upd(() => { S.cfg.rqd = S.cfg.rqd ? 0 : 1; }); }
 /* ---------- طلبات الزبائن ---------- */
-VW.st_req = () => (!isAdmin() && S.users.length) ? NOADM : ({
+VW.st_req = () => !isAdmin() && S.users.length ? NOADM : ({
   t: 'طلبات الزبائن',
   h: '<p class="m">تحكم في ظهور الطلبات في التقرير والتنبيهات (متزامن لكل الأجهزة).</p>'
     + row('إخفاء الطلب من التقرير بعد (أيام)', "limEd('rqh')", lim('rqh') ? lim('rqh') + ' يوم' : 'لا يُخفى')
