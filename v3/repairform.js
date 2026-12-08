@@ -85,12 +85,13 @@ window.rDV = function (id, pre) {
     const paidStr = v.p.trim() === '' ? '0' : rpNumStr(v.p), paidNum = parseFloat(paidStr) || 0, picked = addons.find(x => x.l == v.addon);
     const live = rf(id); if (!live) return;
     commit('تم التسليم', () => {
-      const addTxt = applyRpAddon(picked);
+      const addTxt = applyRpAddon(picked), firstDn = live.st != 'dn';
       live.st = 'dn'; live.t2 = Date.now(); live.dby = S.me; live.paid = paidStr; live.part = '';
       live.tst = !notFixed && v.tested == DVO[1] ? Date.now() : 0;
       if (!notFixed) live.war = lblToWar(v.war);
       const dn = (v.dnote || '').trim();
       live.dnote = [dn, addTxt ? 'مرفق: ' + addTxt : ''].filter(Boolean).join(' · ');
+      if (firstDn) rpLog(notFixed ? 'تسليم بلا إصلاح' : 'تسليم', live, notFixed ? RES[live.res] : '');
     });
     const remDebt = !notFixed && cap !== null ? Math.round(Math.max(0, cap - dep - paidNum) * 100) / 100 : 0;
     const hasLiveDebt = !!(live.debt && (S.debt || []).some(x => x.id == live.debt));

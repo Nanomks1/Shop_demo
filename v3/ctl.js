@@ -81,6 +81,10 @@ function ctlLogMore() {
   CTL_LL += 80;
   const b = $('ctl_lgl'); if (b) b.innerHTML = ctlLogHtml();
 }
+function ctlRpLgTog() {
+  if (!isAdmin()) return toast('للمدير فقط');
+  upd(() => { S.cfg.rpLg = +S.cfg.rpLg ? 0 : 1; logAct('سجل التسليم', S.cfg.rpLg ? 'تشغيل' : 'إيقاف'); });
+}
 VW.st_log = () => {
   if (!isAdmin()) return { t: 'سجل النشاط', h: '<p class="m">للمدير فقط.</p>' };
   const A = S.log || [], users = [...new Set(A.map(x => x.by).filter(Boolean))];
@@ -91,6 +95,7 @@ VW.st_log = () => {
   return {
     t: 'سجل النشاط',
     h: `<p class="m">آخر ${lgDays()} يوماً · ${A.length} عملية · يسجّل الحذف والاسترجاع وتغيير الأسعار والمستخدمين والصلاحيات والاستعادة.</p>`
+      + swRow('تسجيل التسليم وتعذّر أو رفض الإصلاح', 'ctlRpLgTog()', !!+S.cfg.rpLg, 'مطفأ افتراضياً لكثرتها يومياً. يُسجَّل رقم التذكرة والجهاز والموظف فقط، بلا اسم الزبون ولا رقمه')
       + uTags
       + `<input placeholder="ابحث في السجل: عملية، مستخدم، صنف..." value="${esc(CTL_LQ)}" oninput="ctlLogF(this.value)">`
       + `<div id="ctl_lgl">${ctlLogHtml()}</div>`

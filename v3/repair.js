@@ -380,6 +380,11 @@ VW.rp = () => {
       + `</div><div id="rl">${rpList()}</div>`
   };
 };
+/* سجل النشاط للتسليم وتعذّر/رفض الإصلاح: خيار المدير S.cfg.rpLg (مطفأ افتراضياً)؛ رقم التذكرة والجهاز فقط بلا اسم الزبون ولا رقمه */
+function rpLog(a, r, x) {
+  if (!+S.cfg.rpLg || typeof logAct != 'function' || !r) return;
+  logAct(a, [r.tk ? '#' + r.tk : '', r.dev || 'هاتف', x || ''].filter(Boolean).join(' · '));
+}
 window.rSt = function (id, x) {
   const r = rf(id); if (!r) return;
   if (x == 'ok' && rpx('askCap') && shown('rp', 'cap') && !sn1(r.cap)) {
@@ -396,9 +401,11 @@ window.rSt = function (id, x) {
     return;
   }
   commit(x == 'in' ? 'عاد إلى «في المحل»' : x == 'ok' ? 'انتقل إلى «جاهز»' : 'انتقل إلى «لم تُصلَّح»', () => {
+    const was = r.st == 'rd' && r.res == x;
     if (x == 'in') { r.st = 'in'; r.res = ''; }
     else { r.st = 'rd'; r.res = x; r.t1 = Date.now(); r.part = ''; }
     r.loc = ''; r.lb = S.me;
+    if (x != 'in' && x != 'ok' && !was) rpLog('لم تُصلَّح', r, RES[x]);
   });
 };
 window.rRet = function (id) {
