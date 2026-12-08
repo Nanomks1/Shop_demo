@@ -6,7 +6,7 @@
 let BS = null, BI = 0, BCODE = '', BDP = null, BC_AC = null, BC_LAST = { c: '', t: 0 };
 let BC_RUN = 0, BC_CB = null, BC_CONT = null, BC_TORCH = 0, BC_IN_RUN = 0;
 const BCX = [], BCM = [];   // ملف الصيانة والمستعمل يضيفان أزراراً (BCX) ونتائج مطابقة (BCM)
-const BCXD = { qs: 'e', camCol: 1, add: 'e' };
+const BCXD = { qs: 'e', camCol: 1, add: 'e', camLive: 1, camLrn: 0, camNew: 1 };
 const BC_QS_LBL = { e: 'متاح للجميع', a: 'للمدير فقط', o: 'مخفي' };
 const BC_SND_LBL = { all: 'صوت + اهتزاز', vib: 'اهتزاز فقط', off: 'صامت' };
 const bcx = k => { const o = typeof S != 'undefined' && S && S.cfg && S.cfg.bcx; return !o || o[k] === undefined ? BCXD[k] : o[k]; };
@@ -404,6 +404,10 @@ function bcCamColTog() {
   if (!isAdmin()) return toast('للمدير فقط');
   upd(() => { S.cfg.bcx = { ...(S.cfg.bcx || {}), camCol: bcx('camCol') ? 0 : 1 }; });
 }
+function bcCamTog(k) {   // الكشف الحي والتعلّم والدرجات الجديدة (camLive / camLrn / camNew)
+  if (!isAdmin()) return toast('للمدير فقط');
+  upd(() => { S.cfg.bcx = { ...(S.cfg.bcx || {}), [k]: bcx(k) ? 0 : 1 }; });
+}
 function bcSndSet() {
   const ord = ['all', 'vib', 'off'], nx = ord[(ord.indexOf(bcSndMode()) + 1) % ord.length];
   try { localStorage.setItem('shopBcSnd', nx); } catch (e) { }
@@ -419,6 +423,11 @@ VW.st_bc = () => ({
     + row('صلاحية «+ هاتف / إكسسوار / بوشيط» عند مسح رمز غير مسجل', 'bcAddSet()', BC_QS_LBL[bcx('add')] || BC_QS_LBL.e)
     + '<h3>التقاط اللون</h3>'
     + swRow('زر «من الصورة» لاختيار لون الهاتف والبوشيط', 'bcCamColTog()', !!bcx('camCol'), 'يظهر بجانب أزرار الألوان عند إضافة أو تعديل صنف')
+    + swRow('كشف اللون حياً أثناء فتح الكاميرا', "bcCamTog('camLive')", !!bcx('camLive'), 'يقترح اللون تلقائياً بعد استقراره، والإضافة بضغطتك دائماً. زر «التقاط اللون» يبقى متاحاً')
+    + swRow('اقتراح درجات جديدة غير مسجلة', "bcCamTog('camNew')", !!bcx('camNew'), 'تيتانيوم، غرافيت، نعناعي... لمن يملك صلاحية الوسوم')
+    + swRow('تعلّم الألوان من تأكيداتك', "bcCamTog('camLrn')", !!bcx('camLrn'), 'يحفظ حتى 5 قراءات لكل لون لتتكيف المقارنة مع إضاءة المحل ودرجات الهواتف')
+    + (typeof colSmpCount == 'function' && colSmpCount() ? row('مسح ما تعلّمه الكشف', 'colSmpReset()', colSmpCount() + ' قراءة') : '')
+    + (typeof colNoHex == 'function' && colNoHex().length ? '<h3>ألوان بلا درجة (لا تُقترح حتى تحدد لها لوناً)</h3>' + colNoHex().slice(0, 8).map(([n, i]) => row(n, `colHexEd(${i})`, 'اختر الدرجة')).join('') : '')
     + '<h3>صوت واهتزاز المسح (هذا الجهاز فقط)</h3>'
     + row('التنبيه عند التقاط باركود', 'bcSndSet()', BC_SND_LBL[bcSndMode()])
 });

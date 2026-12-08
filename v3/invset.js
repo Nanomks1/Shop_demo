@@ -249,6 +249,10 @@ function tgReplace(g, oldV, newV) {
     if (newV && S.cfg.colHex[newV] === undefined) S.cfg.colHex[newV] = S.cfg.colHex[oldV];
     delete S.cfg.colHex[oldV];
   }
+  if (g == 'color' && S.cfg && S.cfg.colSmp && S.cfg.colSmp[oldV] !== undefined) {   // عيّنات الكشف المتعلَّمة تتبع الاسم الجديد
+    if (newV && S.cfg.colSmp[newV] === undefined) S.cfg.colSmp[newV] = S.cfg.colSmp[oldV];
+    delete S.cfg.colSmp[oldV];
+  }
   if ((g == 'brand' || g == 'ram' || g == 'cap') && S.cfg && S.cfg.pm) {
     const idx = g == 'brand' ? 0 : g == 'ram' ? 2 : 3;
     Object.keys(S.cfg.pm).forEach(k => {
